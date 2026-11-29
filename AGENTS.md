@@ -1,7 +1,8 @@
 # AGENTS.md — rules for AI coding agents
 
 Read this file before any change. It applies to every agent (Codex, Claude Code, Cursor, Copilot)
-and to humans. Task-specific workflows live in `.agents/skills/`; templates in `.agents/templates/`.
+and to humans. Task-specific workflows live in `.agents/skills/` (the only place to edit skills; `.claude/skills/`
+is a generated copy); templates in `.agents/templates/`.
 
 ## What this is
 

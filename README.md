@@ -11,7 +11,7 @@ Docker images, CI/CD to Render, and the AI-agent harness. Features arrive in Ste
 ## AI agents
 
 `AGENTS.md` holds the repo rules for every agent; `CLAUDE.md` imports it for Claude Code.
-Workflows live in `.agents/skills/` (read by Codex; linked as `.claude/skills` for Claude Code),
+Workflows live in `.agents/skills/` (read by Codex; copied to `.claude/skills` for Claude Code on `pnpm install`),
 templates in `.agents/templates/`, decisions in `docs/adr/`. None of these are copied into
 Docker images. `pnpm check:agents` validates the harness and runs in CI.
 

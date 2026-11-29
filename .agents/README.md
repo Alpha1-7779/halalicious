@@ -27,13 +27,14 @@ CLAUDE.md                 Imports AGENTS.md for Claude Code
     ├── change-request.md
     ├── runbook.md
     └── rca.md
-.claude/skills  ->  ../.agents/skills   (symlink so Claude Code finds the same skills)
+.claude/skills            Generated copy of .agents/skills for Claude Code (git-ignored)
 ```
 
 ## How agents find skills
 
 - **Codex** reads repo skills from `.agents/skills/`.
-- **Claude Code** reads project skills from `.claude/skills/` (the symlink).
+- **Claude Code** reads project skills from `.claude/skills/`. That folder is a generated copy:
+  `pnpm install` (postinstall) or `pnpm sync:skills` refreshes it. Never edit it directly.
 - Each `SKILL.md` starts with `name` and `description`. Agents see only those two fields until a task
   matches, then load the full file, so keep descriptions specific about when to use the skill.
 
@@ -45,7 +46,8 @@ CLAUDE.md                 Imports AGENTS.md for Claude Code
 4. Add it to the skill table in `AGENTS.md`.
 5. `node scripts/check-agents.mjs` (also runs in CI) validates every skill.
 
-## Windows note
+## Why a copy instead of a symlink
 
-Git on Windows may check out the `.claude/skills` symlink as a text file. Enable symlinks
-(`git config core.symlinks true` with Developer Mode on) or copy `.agents/skills` to `.claude/skills`.
+Git on Windows stores symlinks as plain text files unless Developer Mode and
+`core.symlinks` are on, which breaks the link for everyone who clones the repo.
+A generated copy works the same on Windows, macOS, Linux and CI.

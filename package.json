@@ -11,6 +11,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:generate": "pnpm --filter @halalicious/core db:generate",
-    "check:agents": "node scripts/check-agents.mjs"
+    "check:agents": "node scripts/check-agents.mjs",
+    "sync:skills": "node scripts/sync-claude-skills.mjs",
+    "postinstall": "node scripts/sync-claude-skills.mjs"
   }
 }

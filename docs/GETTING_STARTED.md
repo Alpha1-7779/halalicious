@@ -67,7 +67,7 @@ Write each issue with `.agents/templates/feature-spec.md`.
 ## 7. Work with AI agents
 
 Open Codex or Claude Code in the repo root. Both read `AGENTS.md` (Claude through `CLAUDE.md`)
-and find the skills in `.agents/skills/` (Claude through the `.claude/skills` link).
+and find the skills in `.agents/skills/` (Claude through `.claude/skills`, which `pnpm install` generates).
 
 Example first prompt:
 
