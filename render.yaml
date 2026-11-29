@@ -1,0 +1,63 @@
+# Render Blueprint: one all-in-one web service + Postgres.
+# Optional: you can also create both by hand (docs/RENDER_SETUP.md).
+#
+# Before applying:
+#   1. Replace YOUR_GITHUB_USER below.
+#   2. In Render > Workspace Settings > Registry Credentials, add a GHCR credential named "ghcr"
+#      (GitHub username + a classic token with read:packages).
+#   3. Push to main once so the image exists in GHCR.
+
+services:
+  - type: web
+    name: halalicious
+    runtime: image
+    image:
+      url: ghcr.io/YOUR_GITHUB_USER/halalicious-all:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    plan: starter
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: halalicious-db
+          property: connectionString
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: WORKER_MODE
+        value: loop
+      - key: WORKER_INTERVAL_SECONDS
+        value: "60"
+      - key: TZ
+        value: America/Phoenix
+      - key: API_SERVICE_TOKEN
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: OWNER_EMAILS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+
+databases:
+  - name: halalicious-db
+    plan: basic-256mb
+    region: oregon
+    databaseName: halalicious
+    user: halalicious
+    postgresMajorVersion: "17"
+    ipAllowList: []   # internal access only

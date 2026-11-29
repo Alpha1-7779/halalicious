@@ -1,0 +1,91 @@
+# AGENTS.md — rules for AI coding agents
+
+Read this file before any change. It applies to every agent (Codex, Claude Code, Cursor, Copilot)
+and to humans. Task-specific workflows live in `.agents/skills/`; templates in `.agents/templates/`.
+
+## What this is
+
+Online ordering web app for **Halalicious Meats** ("Meat on Wheels"), a Zabiha halal meat truck in
+the Phoenix area. Customers browse the weekly truck schedule and catalog, place pickup orders, and
+the owner confirms each order and sets the pickup time. Payment happens at pickup.
+
+Design source of truth: the "Halalicious MVP — Architecture & Design" doc (link in `docs/adr/README.md`).
+Decisions are recorded as ADRs in `docs/adr/`.
+
+## Stack
+
+TypeScript everywhere · pnpm workspaces · Node 24 · Next.js (App Router, Tailwind, shadcn/ui) ·
+Hono API · Drizzle ORM + PostgreSQL · Zod · Vitest · Docker · GitHub Actions · Render.
+
+```
+apps/web            Next.js storefront + owner admin (public)
+apps/api            Hono REST /api/v1, auth, migrations (private)
+apps/worker         Outbox sender, reminders, order expiry
+packages/core       ALL business logic and database access
+packages/contracts  Zod schemas shared by web and api, money and time helpers
+```
+
+## Golden rules (never break these)
+
+1. **Apps never touch the database.** Only `packages/core` imports Drizzle or `pg`. Apps call core services.
+2. **Business rules live in core services**, not in pages, route handlers or components.
+3. **Contracts first.** Every request and response shape is a Zod schema in `packages/contracts`.
+4. **Money is integer cents.** Never floats. Format only at the edge with `formatUsd`.
+5. **Time is stored in UTC and shown in `America/Phoenix`** (no daylight saving).
+6. **Never trust prices or totals from the browser.** Reprice from the database on every order.
+7. **Order status changes only through `orders` service functions** that enforce the allowed transitions.
+8. **Notifications go through the outbox table**, written in the same transaction as the change. Never call Resend or Telegram inline from a request.
+9. **Stock is reserved in the same transaction that creates the order** and released on decline, expiry or cancel.
+10. **Never edit a migration that has been merged.** Add a new one.
+11. **No secrets in code, tests, fixtures or logs.** Use environment variables; add new ones to `.env.example`.
+12. **Owner-decision features stay behind settings** (`customer_cancel`, `stock_mode`). Do not hard-code a choice.
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev                          # web :3000, api :4000, worker
+pnpm typecheck                    # must pass
+pnpm test                         # must pass
+pnpm build                        # must pass
+pnpm db:generate                  # new migration from packages/core/src/db/schema.ts
+pnpm --filter @halalicious/api migrate
+docker compose up -d postgres     # local database
+```
+
+## Which skill to use (mandatory)
+
+| Task | Skill |
+|---|---|
+| Any new feature or user-facing change | `feature-development` (it calls the others) |
+| Schema or migration change | `database-migration` |
+| New or changed `/api/v1` route | `api-endpoint` |
+| New or changed page or component | `ui-page` |
+| Anything touching orders, stock, cancel, pickup slots | `order-domain-rules` |
+| Emails, Telegram, reminders, worker jobs | `notifications-outbox` |
+| Writing or fixing tests | `testing` |
+| Reviewing a PR or your own diff before opening one | `code-review` |
+| Release, deploy, rollback | `release-deploy` |
+| Production problem | `incident-triage` |
+
+## Definition of done
+
+- `pnpm typecheck`, `pnpm test` and `pnpm build` pass locally.
+- New logic has tests in the same package; bug fixes have a test that failed before the fix.
+- Contracts, `.env.example`, README or ADRs updated when behavior or config changed.
+- PR description uses `.agents/templates/pr-description.md`.
+- Diff is focused: no unrelated refactors, no formatting churn.
+
+## Boundaries for agents
+
+- Work on a branch (`feature/*`, `fix/*`) and open a pull request. Never push to `main`.
+- Never run deploys, change Render settings, or touch production data or secrets.
+- Never add a dependency without saying why in the PR; prefer what is already installed.
+- If a requirement is unclear or needs an owner decision, stop and write the question in the PR or issue
+  instead of guessing.
+- Keep customer data out of fixtures: use invented names, `@example.com` emails, `555-01xx` phone numbers.
+
+## Not shipped to customers
+
+`AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/` and `docs/` are excluded from Docker images by
+`.dockerignore`. They exist only for development.

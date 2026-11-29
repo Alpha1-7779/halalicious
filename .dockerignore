@@ -1,0 +1,23 @@
+.git
+.github
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.turbo
+**/*.log
+.env
+.env.*
+!.env.example
+docker-compose*.yml
+docker-bake.hcl
+README.md
+
+# Development-only agent harness and docs: never shipped in images
+AGENTS.md
+CLAUDE.md
+**/AGENTS.md
+**/CLAUDE.md
+.agents
+.claude
+docs

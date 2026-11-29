@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/* Halalicious brand tokens (from the flyers: dark green, gold, truck orange). */
+@theme {
+  --color-brand-green: #14361f;
+  --color-brand-green-light: #1f4d2e;
+  --color-brand-gold: #d4a23a;
+  --color-brand-orange: #d9661f;
+  --color-brand-cream: #fbf6ea;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-brand-cream);
+  color: var(--color-brand-green);
+}

@@ -1,0 +1,127 @@
+# Halalicious — local and single-host runs.
+#
+# Split (three containers):   docker compose --profile split up --build
+# All-in-one (one container): docker compose --profile all up --build
+# Just some services:         docker compose up --build api worker
+#   (naming a service turns on its profile; postgres and migrate start automatically)
+
+name: halalicious
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://halalicious:halalicious@postgres:5432/halalicious
+  TZ: America/Phoenix
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: halalicious
+      POSTGRES_PASSWORD: halalicious
+      POSTGRES_DB: halalicious
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U halalicious -d halalicious"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-off: applies migrations, then exits. Uses the api image.
+  migrate:
+    build:
+      context: .
+      target: api
+    image: halalicious-api:local
+    command: ["node", "dist/migrate.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ---------- split profile ----------
+  api:
+    profiles: ["split"]
+    build:
+      context: .
+      target: api
+    image: halalicious-api:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-env
+      PORT: "4000"
+    expose:
+      - "4000"            # private: reachable only on the compose network
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    profiles: ["split"]
+    build:
+      context: .
+      target: worker
+    image: halalicious-worker:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-env
+      WORKER_MODE: loop
+      WORKER_INTERVAL_SECONDS: "60"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    profiles: ["split"]
+    build:
+      context: .
+      target: web
+    image: halalicious-web:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      TZ: America/Phoenix
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------- all profile ----------
+  app:
+    profiles: ["all"]
+    build:
+      context: .
+      target: all
+    image: halalicious-all:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "false"   # the migrate service already ran them
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:
