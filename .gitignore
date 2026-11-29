@@ -9,6 +9,8 @@ coverage
 !.env.example
 .DS_Store
 next-env.d.ts
+*.tsbuildinfo
+.vscode
 
 # Generated from .agents/skills by scripts/sync-claude-skills.mjs
 .claude/skills
