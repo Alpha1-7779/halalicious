@@ -12,6 +12,7 @@
 docker-compose*.yml
 docker-bake.hcl
 README.md
+.vscode
 
 # Development-only agent harness and docs: never shipped in images
 AGENTS.md
