@@ -39,6 +39,22 @@ for (const entry of ["AGENTS.md", "CLAUDE.md", ".agents", ".claude", "docs"]) {
   if (!dockerignore.includes(entry)) errors.push(`.dockerignore must exclude ${entry}`);
 }
 
+// Golden rule 1: apps never touch the database. Only packages/core may import these.
+const dbPackages = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](drizzle-orm|drizzle-kit|pg|pg-pool|postgres)(?:\/[^"']*)?["']/g;
+const appsDir = path.join(root, "apps");
+for (const app of readdirSync(appsDir)) {
+  const srcDir = path.join(appsDir, app, "src");
+  if (!existsSync(srcDir)) continue;
+  for (const rel of readdirSync(srcDir, { recursive: true })) {
+    if (!/\.(?:[cm]?[jt]sx?)$/.test(rel)) continue;
+    const text = readFileSync(path.join(srcDir, rel), "utf8");
+    for (const match of text.matchAll(dbPackages)) {
+      const file = path.posix.join("apps", app, "src", rel.split(path.sep).join("/"));
+      errors.push(`${file}: imports "${match[1]}"; only packages/core may touch the database (golden rule 1)`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(`Agent harness check failed:\n- ${errors.join("\n- ")}`);
   process.exit(1);

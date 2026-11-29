@@ -3,9 +3,10 @@
 //   WORKER_MODE=once: runs one pass and exits (Render cron job, Cloud Run Job).
 
 import { closeDb, logger, runScheduledJobs } from "@halalicious/core";
+import { intervalMs as parseIntervalMs } from "./interval";
 
 const mode = process.env.WORKER_MODE === "once" ? "once" : "loop";
-const intervalMs = Math.max(5, Number(process.env.WORKER_INTERVAL_SECONDS ?? 60)) * 1000;
+const intervalMs = parseIntervalMs(process.env.WORKER_INTERVAL_SECONDS);
 const log = logger.child({ mode });
 
 let stopping = false;
