@@ -1,0 +1,19 @@
+# Keep LF line endings in the repo and working tree on every OS,
+# so Windows, macOS, Linux, CI, Docker and AI agents see identical files.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
