@@ -59,7 +59,7 @@ Branch `feature/step2-customer-pages` · Skills: `ui-page`
 
 ### T6 · Deploy to test and owner review — you (Gowtham), Claude Code helps
 - Merge to `main`; CI builds and deploys to hal.tst.wedigitiz.com.
-- Run the seed against the test database once (Render shell: `pnpm --filter @halalicious/core seed`).
+- Run the seed against the test database once (Render shell: `node /app/api/dist/seed.js`; the image has no pnpm or core sources).
 - Send the owner the link with the open questions from the spec.
 
 ## Hand-off prompts

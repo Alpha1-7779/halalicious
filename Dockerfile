@@ -76,6 +76,7 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD wget -qO- "http://127.0.0.1:${PORT}/health" >/dev/null || exit 1
 # Run migrations with: docker run ... halalicious-api node dist/migrate.js
+# Load seed data with: docker run ... halalicious-api node dist/seed.js   (all-in-one: /app/api/dist/seed.js)
 CMD ["node", "dist/server.js"]
 
 # ---------- worker: outbox sender, reminders, order expiry ----------
