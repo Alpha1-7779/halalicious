@@ -15,6 +15,13 @@
       "when": 1796010288409,
       "tag": "0001_step2_catalog_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796014586447,
+      "tag": "0002_products_whole_units",
+      "breakpoints": true
     }
   ]
 }

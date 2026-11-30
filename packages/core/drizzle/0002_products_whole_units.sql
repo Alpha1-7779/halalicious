@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD CONSTRAINT "products_whole_units" CHECK ("products"."unit" = 'lb' OR ("products"."min_qty" = trunc("products"."min_qty") AND "products"."step_qty" = trunc("products"."step_qty")));

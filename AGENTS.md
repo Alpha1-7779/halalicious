@@ -80,6 +80,9 @@ docker compose up -d postgres     # local database
 ## Boundaries for agents
 
 - Work on a branch (`feature/*`, `fix/*`) and open a pull request. Never push to `main`.
+- **One agent, one git worktree, one branch.** Never work in the main checkout or switch branches in a
+  folder another agent uses. Start every task with `git worktree add ../halalicious-<task> -b <branch> origin/main`.
+  See [docs/agents-worktrees.md](docs/agents-worktrees.md).
 - Never run deploys, change Render settings, or touch production data or secrets.
 - Never add a dependency without saying why in the PR; prefer what is already installed.
 - If a requirement is unclear or needs an owner decision, stop and write the question in the PR or issue
