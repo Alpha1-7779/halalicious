@@ -8,6 +8,13 @@
       "when": 1795583473723,
       "tag": "0000_stiff_night_nurse",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796010288409,
+      "tag": "0001_step2_catalog_locations",
+      "breakpoints": true
     }
   ]
 }

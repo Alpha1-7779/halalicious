@@ -13,4 +13,21 @@ Used by the Step 2 seed script to load the catalog and locations into Postgres.
 truck stop addresses marked `"confirmed": false` (Queen Creek, Tempe, Tucson), and real pickup hours
 (the demo used placeholders). Never put customer data in seed files.
 
+## Loading it
+
+```bash
+docker compose up -d postgres
+pnpm build && pnpm --filter @halalicious/api migrate   # tables first
+pnpm --filter @halalicious/core seed                   # safe to run again
+```
+
+The seed upserts categories (by slug), option groups (by id), products (by PLU), locations (by id),
+pickup rules and closed dates, then links every product to every location. Seeded fields are reset to
+the values in these files on every run; location ↔ product links are only added, never removed.
+With `SITE_ENV=production` it refuses unless you pass `--force`
+(`pnpm --filter @halalicious/core seed -- --force`).
+
+Service tests run the seed against a throwaway database when `TEST_DATABASE_URL` is set, e.g.
+`TEST_DATABASE_URL=postgres://halalicious:halalicious@localhost:5432/halalicious_test pnpm test`.
+
 Brand files from the demo (logo mark, favicon) are in `apps/web/public/brand/`.
