@@ -55,6 +55,16 @@ for (const app of readdirSync(appsDir)) {
   }
 }
 
+// Toolchain: the pnpm version in the Dockerfile must match package.json "packageManager",
+// otherwise Docker builds use a different pnpm than CI and local development.
+const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+const pinned = /^pnpm@([^+]+)/.exec(pkg.packageManager ?? "")?.[1];
+const dockerPnpm = /^ARG PNPM_VERSION=(\S+)$/m.exec(readFileSync(path.join(root, "Dockerfile"), "utf8"))?.[1];
+if (!pinned) errors.push('package.json must set "packageManager": "pnpm@<version>"');
+else if (dockerPnpm !== pinned) {
+  errors.push(`Dockerfile ARG PNPM_VERSION (${dockerPnpm ?? "missing"}) must equal package.json packageManager (pnpm@${pinned})`);
+}
+
 if (errors.length) {
   console.error(`Agent harness check failed:\n- ${errors.join("\n- ")}`);
   process.exit(1);

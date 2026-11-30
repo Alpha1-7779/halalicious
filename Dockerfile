@@ -14,18 +14,24 @@
 #   packages/*    core (business logic), contracts (Zod / OpenAPI)
 
 ARG NODE_VERSION=24-alpine
+# Must match "packageManager" in package.json (checked by scripts/check-agents.mjs in CI).
+ARG PNPM_VERSION=10.34.9
 
-# ---------- base: Node + pnpm ----------
+# ---------- base: Node + pinned pnpm ----------
 FROM node:${NODE_VERSION} AS base
+ARG PNPM_VERSION
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
-    NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+    NEXT_TELEMETRY_DISABLED=1 \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# Pin pnpm explicitly: without it Corepack downloads the latest pnpm, whose rules differ.
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /repo
 
 # ---------- fetch: download deps from the lockfile only (cached layer) ----------
 FROM base AS fetch
-COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+# package.json carries "packageManager", so Corepack uses the pinned pnpm here too.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
 
 # ---------- build: install, build every app, prune prod deps for api/worker ----------
