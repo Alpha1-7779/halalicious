@@ -68,6 +68,20 @@ docker compose up -d postgres     # local database
 | Reviewing a PR or your own diff before opening one | `code-review` |
 | Release, deploy, rollback | `release-deploy` |
 | Production problem | `incident-triage` |
+| Reviewing and polishing frontend work in `apps/web` (after `ui-page`) | `impeccable` (third-party, see below) |
+
+`impeccable` is a third-party skill ([pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache 2.0),
+copied at v4.12.0 / commit `89dd7ea` after a security review. It is installed **without its hooks** and with
+telemetry off (`.impeccable/config.json`). It is an on-demand **reviewer and polisher**, not a designer:
+
+1. Build the page or component with `ui-page`, following the feature spec.
+2. Then run `/impeccable audit` (accessibility, contrast, responsive at 390 px, both colour schemes) and
+   `/impeccable polish` on what changed; fix the findings or say in the PR why not.
+
+Do not use its design-generation commands (`shape`, `new-work`, `bolder`, `overdrive`, ...). `ui-page`, the
+feature spec and the brand tokens in `apps/web/src/app/globals.css` win over its suggestions: it refines, it does
+not redesign the brand or invent a new visual direction. Update it only by re-auditing a newer
+commit, never with `npx impeccable install|update`, and never add its hooks.
 
 ## Definition of done
 
