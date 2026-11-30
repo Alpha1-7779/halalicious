@@ -68,6 +68,13 @@ docker compose up -d postgres     # local database
 | Reviewing a PR or your own diff before opening one | `code-review` |
 | Release, deploy, rollback | `release-deploy` |
 | Production problem | `incident-triage` |
+| Visual design critique, audit or polish of existing UI, on request only | `impeccable` (third-party, see below) |
+
+`impeccable` is a third-party skill ([pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache 2.0),
+copied at v4.12.0 / commit `89dd7ea` after a security review. It is installed **without its hooks** and with
+telemetry off (`.impeccable/config.json`). Use it only when asked; `ui-page`, the Step 2 spec and the brand tokens
+in `apps/web/src/app/globals.css` win over its suggestions, and it must not redesign the brand. Update it only by
+re-auditing a newer commit, never with `npx impeccable install|update`, and never add its hooks.
 
 ## Definition of done
 

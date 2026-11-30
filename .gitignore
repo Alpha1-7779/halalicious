@@ -14,3 +14,8 @@ next-env.d.ts
 
 # Generated from .agents/skills by scripts/sync-claude-skills.mjs
 .claude/skills
+
+# impeccable skill: engine binaries and local runtime state (only the config is committed)
+**/skills/impeccable/scripts/bin/
+.impeccable/*
+!.impeccable/config.json
