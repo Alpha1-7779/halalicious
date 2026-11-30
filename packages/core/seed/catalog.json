@@ -1,0 +1,942 @@
+{
+  "source": "WeDigitiz demo shown to the owner (halalicious-app-main/data/items.json). Prices in integer cents; null = 'Ask for price'. Confirm with the owner before launch.",
+  "categories": [
+    {
+      "slug": "chicken",
+      "name": "Chicken",
+      "sort": 10
+    },
+    {
+      "slug": "lamb",
+      "name": "Lamb",
+      "sort": 20
+    },
+    {
+      "slug": "baby-lamb",
+      "name": "Baby Lamb",
+      "sort": 30
+    },
+    {
+      "slug": "goat",
+      "name": "Goat",
+      "sort": 40
+    },
+    {
+      "slug": "baby-goat",
+      "name": "Baby Goat",
+      "sort": 50
+    },
+    {
+      "slug": "beef",
+      "name": "Beef",
+      "sort": 60
+    },
+    {
+      "slug": "organs-more",
+      "name": "Organs & More",
+      "sort": 70
+    },
+    {
+      "slug": "frozen-foods",
+      "name": "Frozen foods",
+      "sort": 80
+    },
+    {
+      "slug": "whole-animal-bulk",
+      "name": "Whole animal & bulk",
+      "sort": 90
+    }
+  ],
+  "optionGroups": [
+    {
+      "id": "cut",
+      "label": "Cut",
+      "choices": [
+        "Curry cut (small)",
+        "Medium pieces",
+        "Large pieces",
+        "Whole / uncut"
+      ]
+    },
+    {
+      "id": "bone",
+      "label": "Bone",
+      "choices": [
+        "Bone-in",
+        "Boneless"
+      ]
+    },
+    {
+      "id": "skin",
+      "label": "Skin",
+      "choices": [
+        "Skin on",
+        "Skin off"
+      ]
+    },
+    {
+      "id": "clean",
+      "label": "Cleaning",
+      "choices": [
+        "Regular",
+        "Extra cleaned"
+      ]
+    }
+  ],
+  "products": [
+    {
+      "plu": 101,
+      "name": "Whole Chicken",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 349,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 102,
+      "name": "Whole Chicken, Skinless",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 399,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 103,
+      "name": "Leg Quarter, Skinless",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 349,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 104,
+      "name": "Leg Quarter with Skin",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 329,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 105,
+      "name": "Chicken Breast, Boneless",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 549,
+      "specialPriceCents": 499,
+      "options": [
+        "cut",
+        "skin"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 106,
+      "name": "Chicken Wings",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 499,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 107,
+      "name": "Chicken Tenders",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 549,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 108,
+      "name": "Chicken Thigh, Boneless",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 549,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 109,
+      "name": "Chicken Drumsticks",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 499,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 110,
+      "name": "Chicken Kheema (Ground)",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 599,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 111,
+      "name": "Chicken Leg & Thigh, Boneless",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": 549,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 121,
+      "name": "Half Chicken, Marinated",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 122,
+      "name": "Leg Quarter, Marinated",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 123,
+      "name": "Wings, Marinated",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 124,
+      "name": "Breast, Marinated",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 125,
+      "name": "Drumsticks, Marinated",
+      "category": "chicken",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 201,
+      "name": "Lamb Boneless",
+      "category": "lamb",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 202,
+      "name": "Lamb Meat Mix",
+      "category": "lamb",
+      "unit": "lb",
+      "priceCents": 999,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 203,
+      "name": "Lamb Shank",
+      "category": "lamb",
+      "unit": "lb",
+      "priceCents": 1049,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 204,
+      "name": "Lamb Neck",
+      "category": "lamb",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 205,
+      "name": "Lamb Ribs, Fresh",
+      "category": "lamb",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 501,
+      "name": "Baby Lamb Mix",
+      "category": "baby-lamb",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 502,
+      "name": "Baby Lamb Shoulder",
+      "category": "baby-lamb",
+      "unit": "lb",
+      "priceCents": 1199,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 503,
+      "name": "Baby Lamb Chops",
+      "category": "baby-lamb",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 504,
+      "name": "Baby Lamb Leg",
+      "category": "baby-lamb",
+      "unit": "lb",
+      "priceCents": 1199,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 301,
+      "name": "Goat Meat, Fresh Cut",
+      "category": "goat",
+      "unit": "lb",
+      "priceCents": 999,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 302,
+      "name": "Goat Leg, Fresh",
+      "category": "goat",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 303,
+      "name": "Goat Shoulder, Fresh",
+      "category": "goat",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 311,
+      "name": "Goat Meat, Marinated",
+      "category": "goat",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 401,
+      "name": "Baby Goat Mix",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1199,
+      "specialPriceCents": 1099,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 402,
+      "name": "Baby Goat Shoulder",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1299,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 403,
+      "name": "Baby Goat Leg",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1299,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 404,
+      "name": "Baby Goat Chops",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1199,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "bone"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 405,
+      "name": "Baby Goat Boneless",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1299,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 406,
+      "name": "Baby Goat Kheema",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1299,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 407,
+      "name": "Baby Goat Bone Marrow",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 408,
+      "name": "Baby Goat Soup Bones",
+      "category": "baby-goat",
+      "unit": "lb",
+      "priceCents": 1099,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 601,
+      "name": "Beef Mix",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": 749,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 602,
+      "name": "Beef Shank, Boneless",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": 799,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 603,
+      "name": "Beef Brisket",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 604,
+      "name": "Filet Tender",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 605,
+      "name": "Beef Eye Round",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 606,
+      "name": "Top Round Beef",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 607,
+      "name": "Ground Beef 90% Lean",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": 799,
+      "specialPriceCents": 699,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 608,
+      "name": "Ground Beef 80% Lean",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 609,
+      "name": "Ground Beef 70% Lean",
+      "category": "beef",
+      "unit": "lb",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 251,
+      "name": "Lamb Feet",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 499,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 252,
+      "name": "Lamb Liver",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 599,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 253,
+      "name": "Lamb Kidney",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 899,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 254,
+      "name": "Lamb Heart",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 599,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 351,
+      "name": "Goat Spleen",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 649,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 352,
+      "name": "Goat Liver",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 649,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 353,
+      "name": "Goat Kidney",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 599,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 354,
+      "name": "Goat Heart",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 349,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 355,
+      "name": "Goat Feet",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 499,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 356,
+      "name": "Goat Brain",
+      "category": "organs-more",
+      "unit": "pc",
+      "priceCents": 499,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 357,
+      "name": "Goat Head",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 649,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 358,
+      "name": "Goat Tripe",
+      "category": "organs-more",
+      "unit": "lb",
+      "priceCents": 649,
+      "specialPriceCents": null,
+      "options": [
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 701,
+      "name": "Frozen Chicken Seekh Kebab",
+      "category": "frozen-foods",
+      "unit": "pack",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 702,
+      "name": "Frozen Beef Samosa",
+      "category": "frozen-foods",
+      "unit": "pack",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 703,
+      "name": "Frozen Paratha",
+      "category": "frozen-foods",
+      "unit": "pack",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 704,
+      "name": "Frozen Goat Curry Cut (2 lb)",
+      "category": "frozen-foods",
+      "unit": "pack",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 801,
+      "name": "Whole Goat",
+      "category": "whole-animal-bulk",
+      "unit": "pc",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 802,
+      "name": "Half Goat",
+      "category": "whole-animal-bulk",
+      "unit": "pc",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 803,
+      "name": "Whole Lamb",
+      "category": "whole-animal-bulk",
+      "unit": "pc",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "clean"
+      ],
+      "active": true,
+      "barcode": null
+    },
+    {
+      "plu": 804,
+      "name": "Chicken Bulk Case (40 lb)",
+      "category": "whole-animal-bulk",
+      "unit": "pack",
+      "priceCents": null,
+      "specialPriceCents": null,
+      "options": [
+        "cut",
+        "skin"
+      ],
+      "active": true,
+      "barcode": null
+    }
+  ]
+}

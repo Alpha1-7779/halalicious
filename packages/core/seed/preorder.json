@@ -1,0 +1,12 @@
+{
+  "source": "WeDigitiz demo defaults (public/catalog.js DEFAULT_PREORDER)",
+  "on": true,
+  "navLabel": "Qurbani",
+  "title": "Qurbani pre-orders are open",
+  "text": "Reserve your goat, lamb or cow share for Eid al-Adha. We prepare it Zabiha and have it ready for pickup on your chosen day.",
+  "choices": [
+    "Whole goat (Qurbani)",
+    "Whole lamb (Qurbani)",
+    "Cow share, 1/7 (Qurbani)"
+  ]
+}
