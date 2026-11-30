@@ -1,0 +1,2 @@
+export const ORDER_PHONE_DISPLAY = "(786) 799-2186";
+export const ORDER_PHONE_TEL = "+17867992186";
