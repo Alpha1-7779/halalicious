@@ -1,6 +1,6 @@
 # Feature spec: Step 2b — demo look and owner-published pickup times
 
-**Status:** Draft · **Owner decision needed:** Yes (see Open questions; defaults let work start) ·
+**Status:** Approved 2026-11-30 (decisions below) · **Owner decision needed:** Qurbani sizes only ·
 **Design doc section:** "Decisions from the customer demo" · **Decision record:** [ADR-0002](../adr/0002-owner-published-pickup-windows.md)
 
 ## Problem
@@ -53,6 +53,10 @@ the ones the owner published for that location.
 4. Copy must not promise WhatsApp messages: we do not send WhatsApp. Step 3 of "Order in three steps" says we
    confirm the order (by email/text, Step 3 messaging).
 5. The banner is data, not code: on/off, text, link, from settings (seeded from `packages/core/seed/preorder.json`).
+   "Reserve now" opens a small Qurbani panel: the customer picks the animal (`choices`), size (`sizes`), quantity,
+   pickup location and preferred day/time, and "Send on WhatsApp" opens a chat with the **owner's business
+   WhatsApp number** with all of that prefilled. Nothing is stored and no message is sent by us; the customer
+   sends it. (An email copy to the owner and a confirmation to the customer come with Step 3, through the outbox.)
 6. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
    (cart, checkout) is still not open — Add buttons stay disabled with "Ordering opens soon".
 
@@ -67,17 +71,23 @@ the ones the owner published for that location.
   Special badge, option dropdowns, disabled Add), and a **Pickup day / Time** picker that shows published days,
   "Not available" for the rest.
 - Data + API for pickup windows; slot generation from windows.
-- A way for the owner's pickup windows to get into the database before the admin console exists (Open question 2).
+- Sample pickup windows for the test site, so the new flow can be demonstrated: a seed file generates windows
+  relative to the day it runs (Mesa every day for the next 7 days, trucks the next Saturday and Sunday), clearly
+  marked as samples. Re-run the seed to refresh them.
+- Qurbani panel with prefilled WhatsApp message (rule 5).
 
-**Out:** cart and checkout (Step 3); the Qurbani reservation form itself (banner links to WhatsApp/phone until
-then); admin console UI (Step 4, which adds a "Publish pickups" screen); product photos.
+**Out:** cart and checkout (Step 3); the owner's "Publish pickups" screen — it ships **with the cart** (Step 3),
+because published times only matter once customers can order (ADR-0002); "repeat last week" (Step 4 admin);
+saving Qurbani reservations and emailing them (Step 3); product photos.
 
 ## Settings / owner decisions
 | Setting | Values | Default until decided |
 |---|---|---|
-| `site_banner` | `{ on, text, linkText, href }` | on, "Qurbani pre-orders are open", "Reserve now", WhatsApp link |
-| `color_scheme` | `device` · `light` · `dark` | `device` (as in the demo) |
-| `storefront_pickups` | `published` · `weekly_hours` | `published` (same as trucks) |
+| `site_banner` | `{ on, text, linkText }` | on, "Qurbani pre-orders are open", "Reserve now" (opens the Qurbani panel) |
+| `preorder` | `{ on, title, text, choices[], sizes[], pickupNote }` | from `preorder.json`; **sizes needed from the owner** |
+| `business_whatsapp` | E.164 number | the owner's business number (already on the site: +1 786 799 2186) |
+| `color_scheme` | `device` · `light` · `dark` | **`device`** (decided) |
+| `storefront_pickups` | `published` · `weekly_hours` | **`published`** (decided; "repeat last week" in Step 4 admin) |
 
 ## Data changes
 New migration (never edit 0000–0002):
@@ -93,8 +103,8 @@ New migration (never edit 0000–0002):
 | GET | `/api/v1/locations` | service | Adds `nextPickup {date, from, to} \| null` from windows; drops `todayHours` |
 | GET | `/api/v1/locations/{id}/pickup-days` | service | Next `days_ahead` days: `{date, label, available, windows:[{from,to}]}` |
 | GET | `/api/v1/locations/{id}/slots?date=` | service | Unchanged shape; empty when the date has no window |
-| GET | `/api/v1/site` | service | Banner, colour scheme, phone/WhatsApp contact |
-| PUT | `/api/v1/admin/locations/{id}/pickup-windows` | owner (Step 4) | Publish a week's windows (shape fixed now, route ships with admin) |
+| GET | `/api/v1/site` | service | Banner, Qurbani pre-order (choices, sizes), colour scheme, phone/WhatsApp contact |
+| PUT | `/api/v1/admin/locations/{id}/pickup-windows` | owner | Publish a week's windows — ships with the cart in Step 3 |
 
 ## UI changes
 | Route | Content |
@@ -119,6 +129,9 @@ None in Step 2b.
 - [ ] Given a window today and now within the lead time of every slot, today shows no times (and is labelled
       "Not available today").
 - [ ] Given `site_banner.on = false`, no banner renders.
+- [ ] Given a customer picks "Whole goat (Qurbani)", a size, quantity 1, Mesa and a day in the Qurbani panel, when
+      they press "Send on WhatsApp", then a chat opens with the business number and a message listing exactly
+      those choices; nothing is saved on our side.
 - [ ] The home page has no WhatsApp promise in "Order in three steps".
 - [ ] `pnpm check:agents && pnpm typecheck && pnpm test && pnpm build` pass.
 
@@ -135,16 +148,16 @@ Frontend tasks finish with `/impeccable audit` and `/impeccable polish` on the c
 | 2 | **B4** Store page + pickup day/time picker | Claude Code | `apps/web/src/app/(storefront)/shop`, `components/shop` |
 | 3 | **B5** Owner review on hal.tst.wedigitiz.com with the demo side by side | You | — |
 
+## Decisions (2026-11-30)
+1. Colour scheme follows the visitor's device, as in the demo.
+2. The owner's "Publish pickups" screen ships with the cart (Step 3); until then the test site uses sample windows
+   from the seed. Recorded in ADR-0002.
+3. Mesa storefront publishes its days like the trucks; "repeat last week" comes with the Step 4 admin.
+4. "Reserve now" opens the Qurbani panel and a prefilled WhatsApp chat to the business number. Email (owner copy
+   and customer confirmation) is the secondary channel, built in Step 3 through the outbox.
+5. Step 3 of "Order in three steps": "Place your order online. We confirm your pickup time, cut it fresh and have
+   it ready when you arrive."
+
 ## Open questions
-1. **Light, dark or device?** The demo follows the phone's setting; the owner's screenshots were dark. Default:
-   follow the device (exact demo behaviour).
-2. **How does the owner publish windows before the admin console (Step 4)?** Options: (a) owner sends the week's
-   schedule and we load it with a script (`pnpm --filter @halalicious/core pickups:publish <file>`); (b) pull a
-   small owner-only "Publish pickups" page forward from Step 4 (needs owner sign-in). Default: (a) for the test
-   site, (b) before launch.
-3. **Mesa storefront:** publish its days too, or keep fixed weekly hours? Default: publish, with a "repeat last
-   week" action in the admin later.
-4. **Qurbani "Reserve now"** goes where until the reservation form exists? Default: WhatsApp chat with a
-   prefilled message.
-5. **Step 3 wording:** "Place your order online. We confirm your pickup time, cut it fresh and have it ready when
-   you arrive." OK?
+1. **Qurbani sizes:** which sizes (or weight ranges) does the owner offer for goat and lamb, and is the cow share
+   only 1/7? Until answered the panel shows the animal choices and a free-text "Size or weight" field.
