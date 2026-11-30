@@ -3,8 +3,7 @@
 Online ordering for Halalicious Meats ("Meat on Wheels"): truck schedule, catalog, pickup orders,
 owner confirmation by email and Telegram.
 
-This is **Step 1 — walking skeleton**: the monorepo, health checks, first database migration,
-Docker images, CI/CD to Render, and the AI-agent harness. Features arrive in Steps 2–5.
+Step 2 adds the customer storefront for browsing the catalog, specials and pickup locations. Online ordering arrives in Step 3.
 
 **New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).**
 
@@ -27,7 +26,7 @@ scripts/          start-all.mjs (all-in-one supervisor), copy-migrations.mjs
 docs/             RENDER_SETUP.md
 ```
 
-Rule: apps never touch the database directly. They call `@halalicious/core`.
+The web app reads through its server-side API client. The API and worker use `@halalicious/core` for database access.
 
 ## Local development
 
@@ -44,7 +43,7 @@ pnpm --filter @halalicious/api migrate
 pnpm dev                      # web :3000, api :4000, worker loop
 ```
 
-Open http://localhost:3000 — the footer shows **System OK** when web can reach the api.
+Open http://localhost:3000. To populate the local storefront after migrating, run `pnpm --filter @halalicious/core seed`.
 
 | Command | What it does |
 |---|---|
@@ -75,7 +74,9 @@ First-time setup: [docs/RENDER_SETUP.md](docs/RENDER_SETUP.md).
 
 | Path | Service | Notes |
 |---|---|---|
-| `GET /` | web | Branded holding page with system status |
+| `GET /` | web | Storefront, next pickup times, specials and categories |
+| `GET /locations` | web | Pickup locations, weekly hours and upcoming closures |
+| `GET /shop?location=mesa` | web | Catalog for the selected pickup location |
 | `GET /health` | web, api | Liveness (Render health check) |
 | `GET /ready` | api | Database reachable |
 | `GET /api/v1/meta` | api | Needs `x-service-token` |
