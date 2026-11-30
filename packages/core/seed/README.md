@@ -27,6 +27,16 @@ the values in these files on every run; location ↔ product links are only adde
 With `SITE_ENV=production` it refuses unless you pass `--force`
 (`pnpm --filter @halalicious/core seed -- --force`).
 
+**In a deployed container** (Render shell), the api build ships the seed as `dist/seed.js` with these
+JSON files in `dist/seed/`:
+
+```bash
+node /app/api/dist/seed.js            # all-in-one image (Render)
+node dist/seed.js                     # api image
+```
+
+Same rules as above; `--force` is needed only where `SITE_ENV=production`.
+
 Service tests run the seed against a throwaway database when `TEST_DATABASE_URL` is set, e.g.
 `TEST_DATABASE_URL=postgres://halalicious:halalicious@localhost:5432/halalicious_test pnpm test`.
 
