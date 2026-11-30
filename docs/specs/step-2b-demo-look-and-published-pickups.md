@@ -56,16 +56,20 @@ the ones the owner published for that location.
    `preorder` setting. When `on`, it shows in three places, all from the same data; when off, none of them render:
    - the **top bar** under the header: "<title> · Reserve now" (demo `pobar`);
    - a **home-page panel** after the hero: title, short text, "Reserve now" button (new, requested by the owner);
-   - the **Reserve panel** that "Reserve now" opens: the customer picks the item (`choices`), size (`sizes`),
-     quantity, pickup location and preferred day/time, and "Send on WhatsApp" opens a chat with the **owner's
-     business WhatsApp number** with all of that prefilled. Nothing is stored and we send no message; the
-     customer sends it.
+   - the **Reserve panel** that "Reserve now" opens: the customer picks an item, quantity, pickup location and
+     preferred day/time, and "Send on WhatsApp" opens a chat with the **business WhatsApp number** with all of
+     that prefilled, including the item's expected weight range and "final price is set when we weigh it at
+     pickup". Nothing is stored and we send no message; the customer sends it.
 
-   The owner switches it on/off and edits its wording in **Admin → Settings** (Step 4 admin console, as in the
-   demo); until then the setting comes from the seed (`packages/core/seed/preorder.json`). Saving reservations,
+   The sale is fully owner-defined: **name, description and items**, each item with a label, an **expected
+   weight range** (min–max lb) and an optional price per lb. It is a pre-order, not a fixed-price sale: the final
+   price is agreed in person after weighing. The owner switches it on/off and edits it in **Admin → Settings**
+   (Step 4 admin console, as in the demo); until then it comes from the seed (`packages/core/seed/preorder.json`). Saving reservations,
    an email copy to the owner and a confirmation email to the customer come with Step 3, through the outbox.
    A separate plain `announcement` text bar (demo) is kept for short notices, also a setting.
-6. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
+6. **Quantity selection** (live with the cart in Step 3; shown disabled in 2b): a − / + stepper, starting at the
+   product's `min_qty` and moving by `step_qty` — ½ lb for `lb` items, 1 for `pc` and `pack`. No dropdowns.
+7. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
    (cart, checkout) is still not open — Add buttons stay disabled with "Ordering opens soon".
 
 ## Scope
@@ -91,9 +95,9 @@ saving Qurbani reservations and emailing them (Step 3); product photos.
 ## Settings / owner decisions
 | Setting | Values | Default until decided |
 |---|---|---|
-| `seasonal_sale` | `{ on, navLabel, title, text, choices[], sizes[] }` | on, Qurbani wording from `preorder.json`; **sizes needed from the owner**; toggle in Admin → Settings (Step 4) |
+| `seasonal_sale` | `{ on, navLabel, name, description, items: [{ label, minLb, maxLb, pricePerLbCents? }] }` | on, Qurbani wording from `preorder.json` with sample weight ranges marked "to confirm"; edited in Admin → Settings (Step 4) |
 | `announcement` | text, empty = hidden | empty |
-| `business_whatsapp` | E.164 number | the owner's business number (already on the site: +1 786 799 2186) |
+| `BUSINESS_WHATSAPP` (env) | E.164 number | test site: the project lead's test number (set in Render and `.env`, never committed); production: the owner's business number |
 | `color_scheme` | `device` · `light` · `dark` | **`device`** (decided) |
 | `storefront_pickups` | `published` · `weekly_hours` | **`published`** (decided; "repeat last week" in Step 4 admin) |
 
@@ -167,6 +171,10 @@ Frontend tasks finish with `/impeccable audit` and `/impeccable polish` on the c
 5. Step 3 of "Order in three steps": "Place your order online. We confirm your pickup time, cut it fresh and have
    it ready when you arrive."
 
+6. WhatsApp number comes from the `BUSINESS_WHATSAPP` environment variable (a test number on the test site).
+7. Seasonal-sale items carry owner-entered expected weight ranges; final price at weigh-in.
+8. Quantities use a − / + stepper from `min_qty` by `step_qty` (½ lb for meat sold by the pound).
+
 ## Open questions
-1. **Qurbani sizes:** which sizes (or weight ranges) does the owner offer for goat and lamb, and is the cow share
-   only 1/7? Until answered the panel shows the animal choices and a free-text "Size or weight" field.
+1. **Qurbani weight ranges:** the owner's real expected weights (and optional price per lb) for goat, lamb and
+   the cow share. The seed ships sample ranges marked "to confirm" until then.
