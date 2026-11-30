@@ -52,11 +52,19 @@ the ones the owner published for that location.
    its **next published pickup** ("Sat, Dec 6 · 10:00 AM–4:00 PM") or "Pickup times coming soon".
 4. Copy must not promise WhatsApp messages: we do not send WhatsApp. Step 3 of "Order in three steps" says we
    confirm the order (by email/text, Step 3 messaging).
-5. The banner is data, not code: on/off, text, link, from settings (seeded from `packages/core/seed/preorder.json`).
-   "Reserve now" opens a small Qurbani panel: the customer picks the animal (`choices`), size (`sizes`), quantity,
-   pickup location and preferred day/time, and "Send on WhatsApp" opens a chat with the **owner's business
-   WhatsApp number** with all of that prefilled. Nothing is stored and no message is sent by us; the customer
-   sends it. (An email copy to the owner and a confirmation to the customer come with Step 3, through the outbox.)
+5. **Seasonal sale** (Qurbani now, any large-scale sale later) is one setting, `seasonal_sale`, as in the demo's
+   `preorder` setting. When `on`, it shows in three places, all from the same data; when off, none of them render:
+   - the **top bar** under the header: "<title> · Reserve now" (demo `pobar`);
+   - a **home-page panel** after the hero: title, short text, "Reserve now" button (new, requested by the owner);
+   - the **Reserve panel** that "Reserve now" opens: the customer picks the item (`choices`), size (`sizes`),
+     quantity, pickup location and preferred day/time, and "Send on WhatsApp" opens a chat with the **owner's
+     business WhatsApp number** with all of that prefilled. Nothing is stored and we send no message; the
+     customer sends it.
+
+   The owner switches it on/off and edits its wording in **Admin → Settings** (Step 4 admin console, as in the
+   demo); until then the setting comes from the seed (`packages/core/seed/preorder.json`). Saving reservations,
+   an email copy to the owner and a confirmation email to the customer come with Step 3, through the outbox.
+   A separate plain `announcement` text bar (demo) is kept for short notices, also a setting.
 6. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
    (cart, checkout) is still not open — Add buttons stay disabled with "Ordering opens soon".
 
@@ -83,8 +91,8 @@ saving Qurbani reservations and emailing them (Step 3); product photos.
 ## Settings / owner decisions
 | Setting | Values | Default until decided |
 |---|---|---|
-| `site_banner` | `{ on, text, linkText }` | on, "Qurbani pre-orders are open", "Reserve now" (opens the Qurbani panel) |
-| `preorder` | `{ on, title, text, choices[], sizes[], pickupNote }` | from `preorder.json`; **sizes needed from the owner** |
+| `seasonal_sale` | `{ on, navLabel, title, text, choices[], sizes[] }` | on, Qurbani wording from `preorder.json`; **sizes needed from the owner**; toggle in Admin → Settings (Step 4) |
+| `announcement` | text, empty = hidden | empty |
 | `business_whatsapp` | E.164 number | the owner's business number (already on the site: +1 786 799 2186) |
 | `color_scheme` | `device` · `light` · `dark` | **`device`** (decided) |
 | `storefront_pickups` | `published` · `weekly_hours` | **`published`** (decided; "repeat last week" in Step 4 admin) |
@@ -94,7 +102,7 @@ New migration (never edit 0000–0002):
 - `pickup_windows`: id uuid pk, location_id fk → locations (cascade), date (date, Arizona), starts_at_time
   (time), ends_at_time (time), note text null, created_at, updated_at. Unique (location_id, date, starts_at_time).
   Check `ends_at_time > starts_at_time`. Index (location_id, date).
-- `settings` rows: `site_banner`, `color_scheme`, `storefront_pickups` (table exists since 0000).
+- `settings` rows: `seasonal_sale`, `announcement`, `color_scheme`, `storefront_pickups` (table exists since 0000).
 - `location_pickup_rules.weekly_hours` stays (no destructive change) but is no longer used for availability.
 
 ## API changes
@@ -103,7 +111,7 @@ New migration (never edit 0000–0002):
 | GET | `/api/v1/locations` | service | Adds `nextPickup {date, from, to} \| null` from windows; drops `todayHours` |
 | GET | `/api/v1/locations/{id}/pickup-days` | service | Next `days_ahead` days: `{date, label, available, windows:[{from,to}]}` |
 | GET | `/api/v1/locations/{id}/slots?date=` | service | Unchanged shape; empty when the date has no window |
-| GET | `/api/v1/site` | service | Banner, Qurbani pre-order (choices, sizes), colour scheme, phone/WhatsApp contact |
+| GET | `/api/v1/site` | service | Seasonal sale (on, wording, choices, sizes), announcement, colour scheme, phone/WhatsApp contact |
 | PUT | `/api/v1/admin/locations/{id}/pickup-windows` | owner | Publish a week's windows — ships with the cart in Step 3 |
 
 ## UI changes
@@ -128,7 +136,8 @@ None in Step 2b.
       available day.
 - [ ] Given a window today and now within the lead time of every slot, today shows no times (and is labelled
       "Not available today").
-- [ ] Given `site_banner.on = false`, no banner renders.
+- [ ] Given `seasonal_sale.on = true`, the top bar and the home-page panel both show its title and "Reserve now";
+      given `on = false`, neither renders and the Reserve panel is unreachable.
 - [ ] Given a customer picks "Whole goat (Qurbani)", a size, quantity 1, Mesa and a day in the Qurbani panel, when
       they press "Send on WhatsApp", then a chat opens with the business number and a message listing exactly
       those choices; nothing is saved on our side.
