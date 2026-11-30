@@ -1,12 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
 import { BUSINESS_TIMEZONE, type ErrorResponse, type HealthResponse, type MetaResponse, type ReadyResponse } from "@halalicious/contracts";
-import { pingDb } from "@halalicious/core";
+import { DomainError, logger, pingDb, safeError } from "@halalicious/core";
 import { Hono } from "hono";
+import { requestId, type RequestIdVariables } from "hono/request-id";
+import { catalogRoutes } from "./routes/catalog";
+import { DOMAIN_ERROR_STATUS } from "./routes/http";
+import { locationRoutes } from "./routes/locations";
+import { coreServices, type ApiServices } from "./routes/services";
 
 export interface AppOptions {
   /** Shared secret the web app sends in `x-service-token`. Unset = no check (local dev only). */
   serviceToken?: string;
   version?: string;
+  /** Core services the routes call; tests pass fakes. */
+  services?: ApiServices;
 }
 
 function tokensMatch(given: string, expected: string): boolean {
@@ -16,7 +23,10 @@ function tokensMatch(given: string, expected: string): boolean {
 }
 
 export function createApp(options: AppOptions = {}) {
-  const app = new Hono();
+  const services = options.services ?? coreServices;
+  const app = new Hono<{ Variables: RequestIdVariables }>();
+
+  app.use("*", requestId());
 
   // Liveness: the process is up. Used by Render's health check.
   app.get("/health", (c) => c.json<HealthResponse>({ status: "ok", service: "api" }));
@@ -53,9 +63,27 @@ export function createApp(options: AppOptions = {}) {
     }),
   );
 
+  v1.route("/", locationRoutes(services));
+  v1.route("/", catalogRoutes(services));
+
   app.route("/api/v1", v1);
 
   app.notFound((c) => c.json<ErrorResponse>({ error: { code: "NOT_FOUND", message: "Not found" } }, 404));
+
+  // Domain errors map to their status; anything else is logged and hidden behind a generic 500.
+  app.onError((err, c) => {
+    if (err instanceof DomainError) {
+      const status = DOMAIN_ERROR_STATUS[err.code];
+      if (status) return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, status);
+    }
+    const id = c.get("requestId");
+    // Never log the raw error: messages can carry secrets or customer data. Path only, no query string.
+    logger.error({ err: safeError(err), requestId: id, method: c.req.method, path: c.req.path }, "unhandled api error");
+    return c.json<ErrorResponse>(
+      { error: { code: "INTERNAL", message: `Something went wrong (request ${id})` } },
+      500,
+    );
+  });
 
   return app;
 }

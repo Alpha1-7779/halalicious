@@ -27,18 +27,37 @@ async function ensureDatabase(url: string): Promise<void> {
   try {
     const found = await client.query("select 1 from pg_database where datname = $1", [name]);
     if (found.rowCount === 0) await client.query(`create database "${name}"`);
+  } catch (err) {
+    // Another test file created it at the same moment: 42P04 duplicate_database, or 23505 when
+    // both CREATE DATABASE statements pass the existence check together.
+    const code = (err as { code?: string }).code;
+    if (code !== "42P04" && code !== "23505") throw err;
   } finally {
     await client.end();
   }
 }
 
+// Test files run in parallel workers; serialize migrations so two workers never race
+// to create the same tables in a fresh database.
+const MIGRATION_LOCK_KEY = 7_779_001;
+
 /** Opens a migrated test database. Call `close()` in afterAll. */
 export async function openTestDb(): Promise<{ db: Db; close: () => Promise<void> }> {
   if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL is not set");
   await ensureDatabase(TEST_DATABASE_URL);
+
+  const lockClient = new pg.Client({ connectionString: TEST_DATABASE_URL, connectionTimeoutMillis: 5000 });
+  await lockClient.connect();
+  try {
+    await lockClient.query("select pg_advisory_lock($1)", [MIGRATION_LOCK_KEY]);
+    await migrate(drizzle(lockClient, { schema }), { migrationsFolder: MIGRATIONS });
+  } finally {
+    await lockClient.query("select pg_advisory_unlock($1)", [MIGRATION_LOCK_KEY]).catch(() => {});
+    await lockClient.end();
+  }
+
   const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 2, connectionTimeoutMillis: 5000 });
   const db = drizzle(pool, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
   return { db, close: () => pool.end() };
 }
 
