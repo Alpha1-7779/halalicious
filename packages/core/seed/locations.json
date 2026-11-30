@@ -1,0 +1,391 @@
+{
+  "source": "WeDigitiz demo (data/locations.json). Hours are the demo's placeholders (storefront daily 10-7, trucks Sat-Sun 10-4). 'confirmed': false = sample address.",
+  "timezone": "America/Phoenix",
+  "locations": [
+    {
+      "id": "mesa",
+      "kind": "storefront",
+      "name": "Mesa Storefront",
+      "address": "330 S Gilbert Rd, Suite 16",
+      "city": "Mesa",
+      "state": "AZ",
+      "zip": "85204",
+      "confirmed": true,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "mon": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "tue": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "wed": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "thu": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "fri": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "19:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "chandler",
+      "kind": "truck",
+      "name": "Chandler / Gilbert Truck",
+      "address": "24038 S Val Vista Dr",
+      "city": "Chandler",
+      "state": "AZ",
+      "zip": "85249",
+      "confirmed": true,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "peoria",
+      "kind": "truck",
+      "name": "Peoria Truck",
+      "address": "23915 N Lake Pleasant Pkwy",
+      "city": "Peoria",
+      "state": "AZ",
+      "zip": "85383",
+      "confirmed": true,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "scottsdale",
+      "kind": "truck",
+      "name": "Scottsdale Truck",
+      "address": "12125 E Via Linda",
+      "city": "Scottsdale",
+      "state": "AZ",
+      "zip": "85259",
+      "confirmed": true,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "queen-creek",
+      "kind": "truck",
+      "name": "Queen Creek Truck",
+      "address": "21900 S Ellsworth Rd",
+      "city": "Queen Creek",
+      "state": "AZ",
+      "zip": "85142",
+      "confirmed": false,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "tempe",
+      "kind": "truck",
+      "name": "Tempe Truck",
+      "address": "1500 E University Dr",
+      "city": "Tempe",
+      "state": "AZ",
+      "zip": "85281",
+      "confirmed": false,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    },
+    {
+      "id": "tucson",
+      "kind": "truck",
+      "name": "Tucson Truck",
+      "address": "4400 E Broadway Blvd",
+      "city": "Tucson",
+      "state": "AZ",
+      "zip": "85711",
+      "confirmed": false,
+      "active": true,
+      "pickup": {
+        "hours": {
+          "sun": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "mon": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "tue": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "wed": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "thu": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "fri": {
+            "open": false,
+            "from": "10:00",
+            "to": "16:00"
+          },
+          "sat": {
+            "open": true,
+            "from": "10:00",
+            "to": "16:00"
+          }
+        },
+        "slotMinutes": 30,
+        "leadMinutes": 120,
+        "daysAhead": 7,
+        "maxPerSlot": 0,
+        "closedDates": []
+      }
+    }
+  ]
+}
