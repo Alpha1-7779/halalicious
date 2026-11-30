@@ -73,10 +73,12 @@ docker compose up -d postgres     # local database
 `impeccable` is a third-party skill ([pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache 2.0),
 copied at v4.12.0 / commit `89dd7ea` after a security review. It is installed **without its hooks** and with
 telemetry off (`.impeccable/config.json`). For frontend work in `apps/web`:
+
 1. Before building a page or component, run `impeccable critique` on the current page (or the spec's reference
    design) to agree what to change.
 2. After building, run `impeccable audit` (accessibility, contrast, responsive at 390 px, both colour schemes)
    and `impeccable polish`; fix its findings or say in the PR why not.
+
 `ui-page`, the feature spec and the brand tokens in `apps/web/src/app/globals.css` win over its suggestions: it
 refines, it does not redesign the brand or invent a new visual direction. Update it only by re-auditing a newer
 commit, never with `npx impeccable install|update`, and never add its hooks.
