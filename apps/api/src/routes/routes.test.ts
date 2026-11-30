@@ -8,7 +8,7 @@ import {
   type CatalogProduct,
   type LocationDetail as LocationDetailT,
 } from "@halalicious/contracts";
-import { LocationNotFoundError } from "@halalicious/core";
+import { LocationNotFoundError, logger } from "@halalicious/core";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import type { ApiServices } from "./services";
@@ -190,6 +190,7 @@ describe("GET /api/v1/catalog and /specials", () => {
 
 describe("unexpected errors", () => {
   it("return a generic 500 without leaking the internal message", async () => {
+    vi.spyOn(logger, "error").mockImplementationOnce(() => {}); // keep the synthetic secret out of test output
     const services = fakeServices({
       getCatalog: vi.fn(async () => {
         throw new Error("connection to 10.0.0.5 refused, password=hunter2");
@@ -201,5 +202,30 @@ describe("unexpected errors", () => {
     expect(body.error.code).toBe("INTERNAL");
     expect(JSON.stringify(body)).not.toMatch(/10\.0\.0\.5|hunter2/);
     expect(res.headers.get("x-request-id")).toBeTruthy();
+  });
+
+  it("log the request id and error type but never the secret", async () => {
+    const logError = vi.spyOn(logger, "error").mockImplementation(() => {});
+    try {
+      const services = fakeServices({
+        getCatalog: vi.fn(async () => {
+          throw new Error("connect postgres://halal:hunter2@db.internal/app failed, password=hunter2");
+        }),
+      });
+      const res = await app(services).request("/api/v1/catalog?locationId=mesa&phone=4805550101", auth);
+      expect(res.status).toBe(500);
+
+      expect(logError).toHaveBeenCalledOnce();
+      // Expand Error objects like pino does; plain JSON.stringify would print them as {}.
+      const logged = JSON.stringify(logError.mock.calls[0], (_key, value: unknown) =>
+        value instanceof Error ? { ...value, message: value.message, stack: value.stack } : value,
+      );
+      expect(logged).not.toContain("hunter2");
+      expect(logged).not.toContain("4805550101"); // query string is not logged
+      expect(logged).toContain(res.headers.get("x-request-id")!);
+      expect(logError.mock.calls[0]?.[0]).toMatchObject({ err: { type: "Error" }, path: "/api/v1/catalog" });
+    } finally {
+      logError.mockRestore();
+    }
   });
 });

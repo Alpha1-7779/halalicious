@@ -60,6 +60,23 @@ describe("CatalogProduct", () => {
     expect(CatalogProduct.safeParse({ ...product, priceCents: null }).success).toBe(true);
   });
 
+  it("allows half-pound quantities for lb products", () => {
+    expect(CatalogProduct.safeParse(product).success).toBe(true);
+  });
+
+  it.each([
+    ["pc", { minQty: 0.5, stepQty: 1 }],
+    ["pc", { minQty: 1, stepQty: 0.5 }],
+    ["pack", { minQty: 1.5, stepQty: 1 }],
+  ])("rejects fractional quantities for %s products (%o)", (unit, qty) => {
+    expect(CatalogProduct.safeParse({ ...product, unit, ...qty }).success).toBe(false);
+  });
+
+  it("accepts whole quantities for pc and pack products", () => {
+    expect(CatalogProduct.safeParse({ ...product, unit: "pc", minQty: 1, stepQty: 1 }).success).toBe(true);
+    expect(CatalogProduct.safeParse({ ...product, unit: "pack", minQty: 2, stepQty: 1 }).success).toBe(true);
+  });
+
   it("rejects fractional cents", () => {
     expect(CatalogProduct.safeParse({ ...product, priceCents: 3.49 }).success).toBe(false);
   });

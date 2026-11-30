@@ -11,5 +11,5 @@ export {
   type ServiceOptions,
 } from "./services/locations";
 export { effectivePrice, getCatalog, getSpecials, isSpecialActive } from "./services/catalog";
-export { logger, type Logger } from "./logger";
+export { logger, safeError, type Logger, type SafeError } from "./logger";
 export { runScheduledJobs, type JobResult } from "./jobs/index";

@@ -94,6 +94,11 @@ export const products = pgTable(
       sql`${t.specialStartsAt} IS NULL OR ${t.specialEndsAt} IS NULL OR ${t.specialEndsAt} > ${t.specialStartsAt}`,
     ),
     check("products_qty_positive", sql`${t.minQty} > 0 AND ${t.stepQty} > 0`),
+    // Spec rule 6: only `lb` sells in fractions; `pc` and `pack` use whole numbers.
+    check(
+      "products_whole_units",
+      sql`${t.unit} = 'lb' OR (${t.minQty} = trunc(${t.minQty}) AND ${t.stepQty} = trunc(${t.stepQty}))`,
+    ),
   ],
 );
 

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { BUSINESS_TIMEZONE, type ErrorResponse, type HealthResponse, type MetaResponse, type ReadyResponse } from "@halalicious/contracts";
-import { DomainError, logger, pingDb } from "@halalicious/core";
+import { DomainError, logger, pingDb, safeError } from "@halalicious/core";
 import { Hono } from "hono";
 import { requestId, type RequestIdVariables } from "hono/request-id";
 import { catalogRoutes } from "./routes/catalog";
@@ -77,7 +77,8 @@ export function createApp(options: AppOptions = {}) {
       if (status) return c.json<ErrorResponse>({ error: { code: err.code, message: err.message } }, status);
     }
     const id = c.get("requestId");
-    logger.error({ err, requestId: id, method: c.req.method, path: c.req.path }, "unhandled api error");
+    // Never log the raw error: messages can carry secrets or customer data. Path only, no query string.
+    logger.error({ err: safeError(err), requestId: id, method: c.req.method, path: c.req.path }, "unhandled api error");
     return c.json<ErrorResponse>(
       { error: { code: "INTERNAL", message: `Something went wrong (request ${id})` } },
       500,

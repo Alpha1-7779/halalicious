@@ -33,6 +33,9 @@ export const CatalogProduct = z.object({
   stepQty: z.number().positive(),
   options: z.array(ProductOption),
   imageUrl: z.string().nullable(),
+}).refine((p) => p.unit === "lb" || (Number.isInteger(p.minQty) && Number.isInteger(p.stepQty)), {
+  message: "pc and pack products use whole-number quantities",
+  path: ["minQty"],
 });
 export type CatalogProduct = z.infer<typeof CatalogProduct>;
 

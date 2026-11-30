@@ -93,6 +93,28 @@ describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", 
       });
     });
 
+    it("the database keeps pc and pack quantities whole, and every catalog quantity follows its unit", async () => {
+      await seeded(async (tx) => {
+        const all = (await getCatalog("mesa", { db: tx, now })).flatMap((c) => c.products);
+        for (const p of all.filter((p) => p.unit !== "lb")) {
+          expect(Number.isInteger(p.minQty) && Number.isInteger(p.stepQty)).toBe(true);
+        }
+        for (const [column, value] of [["min_qty", "1.5"], ["step_qty", "0.5"]] as const) {
+          let constraint: string | undefined;
+          try {
+            await tx.transaction((sp) =>
+              sp.execute(sql`update products set ${sql.raw(column)} = ${value} where unit in ('pc', 'pack')`),
+            );
+          } catch (err) {
+            constraint = (err as { cause?: { constraint?: string } }).cause?.constraint;
+          }
+          expect(constraint).toBe("products_whole_units");
+        }
+        // Half pounds stay allowed for lb.
+        await tx.execute(sql`update products set step_qty = 0.5 where unit = 'lb'`);
+      });
+    });
+
     it("refuses hidden, deleted and unknown locations", async () => {
       await seeded(async (tx) => {
         await tx.update(locations).set({ hidden: true }).where(eq(locations.id, "tempe"));
