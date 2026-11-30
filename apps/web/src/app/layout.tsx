@@ -1,6 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Archivo, Source_Sans_3 } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
+
+const archivo = Archivo({
+  subsets: ["latin"],
+  weight: ["700", "900"],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
+const sourceSans = Source_Sans_3({
+  subsets: ["latin"],
+  variable: "--font-source-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Halalicious Meats — Meat on Wheels",
@@ -16,7 +30,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${archivo.variable} ${sourceSans.variable}`}>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );
