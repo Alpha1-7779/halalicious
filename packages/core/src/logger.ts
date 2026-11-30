@@ -9,44 +9,55 @@ export const logger = pino({
 
 export type Logger = typeof logger;
 
-const REDACTIONS: [RegExp, string][] = [
-  // postgres://user:secret@host -> postgres://***:***@host
-  [/([a-z][a-z0-9+.-]*:\/\/)[^\s:@/]+:[^\s@/]+@/gi, "$1***:***@"],
-  // password=…, token: …, api_key=…, authorization=…
-  [/\b(password|passwd|pwd|secret|token|api[_-]?key|authorization)\b(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, "$1$2***"],
-  [/\bBearer\s+[\w.~+/-]+=*/gi, "Bearer ***"],
-  // Drizzle appends query parameters, which can hold customer data from Step 3 on.
-  [/\nparams:[\s\S]*$/, "\nparams: [redacted]"],
-];
-
-function redact(text: string): string {
-  return REDACTIONS.reduce((s, [pattern, replacement]) => s.replace(pattern, replacement), text);
-}
-
-// Postgres error fields that describe what failed without carrying data values.
-const PG_FIELDS = ["code", "severity", "routine", "constraint", "table", "column", "schema"] as const;
+// Diagnostic fields are logged only when they match these shapes, so free text never gets through.
+const IDENTIFIER = /^[A-Za-z_][\w$.-]{0,127}$/; // table, column, constraint, schema, routine names
+const FIELD_RULES = {
+  code: /^(?:[0-9A-Z]{5}|E[A-Z0-9_]{1,40}|ERR_[A-Z0-9_]{1,60})$/, // SQLSTATE, Node errno, Node ERR_*
+  severity: /^(?:ERROR|FATAL|PANIC|WARNING|NOTICE|DEBUG|INFO|LOG)$/,
+  routine: IDENTIFIER,
+  constraint: IDENTIFIER,
+  table: IDENTIFIER,
+  column: IDENTIFIER,
+  schema: IDENTIFIER,
+} as const;
+const ERROR_NAME = /^[A-Za-z][\w$]{0,63}$/;
+// "    at fn (file:line:col)" or "    at file:line:col"
+const STACK_FRAME = /^\s+at (?:[\w$.<>[\] -]{1,200} \()?(?:file:\/\/|node:|[A-Za-z]:|\/)[^()\s]*:\d+:\d+\)?$/;
 
 export interface SafeError {
+  /** Error class name, e.g. "Error", "DrizzleQueryError". */
   type: string;
-  message: string;
+  /** Always the same text: the real message is never logged (it can hold secrets or customer data). */
+  message: "details withheld";
   stack?: string;
   code?: string;
-  [pgField: string]: unknown;
+  severity?: string;
+  routine?: string;
+  constraint?: string;
+  table?: string;
+  column?: string;
+  schema?: string;
+  cause?: SafeError;
 }
 
 /**
- * Error details that are safe to log: type, redacted message, stack frames (without the message
- * line) and allowlisted Postgres fields, plus the same for `cause`. Never pass a raw Error from a
- * request handler to the logger; its message and properties can contain secrets or customer data.
+ * Error details that are safe to log. The message, `detail`, `hint`, query text and parameters are
+ * dropped because any of them can contain secrets or customer data in ordinary prose. What remains:
+ * the class name, stack frames (file:line only), and diagnostic fields that match a strict shape,
+ * plus the same for up to two levels of `cause`. Use with a request id to find the failing call.
  */
 export function safeError(err: unknown, depth = 0): SafeError {
-  if (!(err instanceof Error)) return { type: typeof err, message: "non-Error value thrown" };
-  const out: SafeError = { type: err.name, message: redact(err.message) };
-  const frames = err.stack?.split("\n").filter((line) => line.trimStart().startsWith("at "));
+  if (!(err instanceof Error)) return { type: "NonError", message: "details withheld" };
+  const out: SafeError = {
+    type: ERROR_NAME.test(err.name) ? err.name : "Error",
+    message: "details withheld",
+  };
+  const frames = err.stack?.split("\n").filter((line) => STACK_FRAME.test(line));
   if (frames?.length) out.stack = frames.join("\n");
   const fields = err as unknown as Record<string, unknown>;
-  for (const key of PG_FIELDS) {
-    if (typeof fields[key] === "string") out[key] = fields[key];
+  for (const [key, rule] of Object.entries(FIELD_RULES) as [keyof typeof FIELD_RULES, RegExp][]) {
+    const value = fields[key];
+    if (typeof value === "string" && rule.test(value)) out[key] = value;
   }
   if (err.cause !== undefined && depth < 2) out.cause = safeError(err.cause, depth + 1);
   return out;
