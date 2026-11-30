@@ -1,0 +1,205 @@
+import {
+  CatalogResponse,
+  ErrorResponse,
+  ListLocationsResponse,
+  LocationDetail,
+  SlotsResponse,
+  SpecialsResponse,
+  type CatalogProduct,
+  type LocationDetail as LocationDetailT,
+} from "@halalicious/contracts";
+import { LocationNotFoundError } from "@halalicious/core";
+import { describe, expect, it, vi } from "vitest";
+import { createApp } from "../app";
+import type { ApiServices } from "./services";
+
+const TOKEN = "test-service-token";
+const auth = { headers: { "x-service-token": TOKEN } };
+
+const mesa: LocationDetailT = {
+  id: "mesa",
+  kind: "storefront",
+  name: "Mesa Storefront",
+  address: "100 Example St",
+  city: "Mesa",
+  state: "AZ",
+  zip: "85201",
+  mapUrl: null,
+  whatsappUrl: null,
+  confirmed: true,
+  todayHours: { from: "10:00", to: "19:00" },
+  nextOpenDay: { date: "2026-12-05", from: "10:00", to: "19:00" },
+  weeklyHours: Object.fromEntries(
+    ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map((d) => [d, { open: true, from: "10:00", to: "19:00" }]),
+  ) as LocationDetailT["weeklyHours"],
+  slotMinutes: 30,
+  daysAhead: 7,
+  closedDates: [],
+};
+
+const product: CatalogProduct = {
+  id: "8f14e45f-ceea-467f-a0e6-3f1c2b7d9a10",
+  plu: 105,
+  name: "Example Thighs",
+  description: null,
+  unit: "lb",
+  priceCents: 499,
+  regularPriceCents: 549,
+  specialEndsAt: null,
+  minQty: 0.5,
+  stepQty: 0.5,
+  options: [{ id: "cut", label: "Cut", choices: ["Whole / uncut"] }],
+  imageUrl: null,
+};
+
+const notFound = (id: string) => Promise.reject(new LocationNotFoundError(id));
+
+function fakeServices(overrides: Partial<ApiServices> = {}): ApiServices {
+  return {
+    listLocations: vi.fn(async () => {
+      const { weeklyHours, slotMinutes, daysAhead, closedDates, ...summary } = mesa;
+      return [summary];
+    }),
+    getLocation: vi.fn(async (id: string) => (id === "mesa" ? mesa : notFound(id))),
+    getLocationSlots: vi.fn(async (id: string) =>
+      id === "mesa" ? [{ startsAt: "2026-12-05T23:30:00.000Z", label: "4:30 PM" }] : notFound(id),
+    ),
+    getCatalog: vi.fn(async (id: string) =>
+      id === "mesa"
+        ? [{ id: "1c0b2f4e-8f1a-4b8e-9a51-7d3a2c1e0f99", slug: "chicken", name: "Chicken", products: [product] }]
+        : notFound(id),
+    ),
+    getSpecials: vi.fn(async (id: string) => (id === "mesa" ? [product] : notFound(id))),
+    ...overrides,
+  };
+}
+
+const app = (services = fakeServices()) => createApp({ serviceToken: TOKEN, services });
+
+const ROUTES = [
+  "/api/v1/locations",
+  "/api/v1/locations/mesa",
+  "/api/v1/locations/mesa/slots?date=2026-12-05",
+  "/api/v1/catalog?locationId=mesa",
+  "/api/v1/specials?locationId=mesa",
+];
+
+describe("service token", () => {
+  it.each(ROUTES)("%s rejects a missing token", async (path) => {
+    const res = await app().request(path);
+    expect(res.status).toBe(401);
+  });
+
+  it.each(ROUTES)("%s rejects a wrong token", async (path) => {
+    const res = await app().request(path, { headers: { "x-service-token": "wrong" } });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("GET /api/v1/locations", () => {
+  it("lists locations in the contract shape", async () => {
+    const res = await app().request("/api/v1/locations", auth);
+    expect(res.status).toBe(200);
+    expect(ListLocationsResponse.parse(await res.json()).locations[0]?.id).toBe("mesa");
+  });
+});
+
+describe("GET /api/v1/locations/:id", () => {
+  it("returns one location", async () => {
+    const res = await app().request("/api/v1/locations/mesa", auth);
+    expect(res.status).toBe(200);
+    expect(LocationDetail.parse(await res.json()).weeklyHours.mon.open).toBe(true);
+  });
+
+  it("returns 404 LOCATION_NOT_FOUND for an unknown or hidden location", async () => {
+    const res = await app().request("/api/v1/locations/tempe", auth);
+    expect(res.status).toBe(404);
+    expect(ErrorResponse.parse(await res.json()).error.code).toBe("LOCATION_NOT_FOUND");
+  });
+
+  it("rejects a malformed id with 400 before calling the service", async () => {
+    const services = fakeServices();
+    const res = await app(services).request("/api/v1/locations/Mesa%20Store", auth);
+    expect(res.status).toBe(400);
+    expect(ErrorResponse.parse(await res.json()).error.code).toBe("VALIDATION");
+    expect(services.getLocation).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/locations/:id/slots", () => {
+  it("returns the day's open slots", async () => {
+    const services = fakeServices();
+    const res = await app(services).request("/api/v1/locations/mesa/slots?date=2026-12-05", auth);
+    expect(res.status).toBe(200);
+    expect(SlotsResponse.parse(await res.json())).toEqual({
+      locationId: "mesa",
+      date: "2026-12-05",
+      slots: [{ startsAt: "2026-12-05T23:30:00.000Z", label: "4:30 PM" }],
+    });
+    expect(services.getLocationSlots).toHaveBeenCalledWith("mesa", "2026-12-05");
+  });
+
+  it.each(["", "?date=", "?date=2026-13-01", "?date=2026-02-30", "?date=tomorrow"])(
+    "rejects a bad date (%s) with 400 VALIDATION",
+    async (qs) => {
+      const services = fakeServices();
+      const res = await app(services).request(`/api/v1/locations/mesa/slots${qs}`, auth);
+      expect(res.status).toBe(400);
+      const body = ErrorResponse.parse(await res.json());
+      expect(body.error.code).toBe("VALIDATION");
+      expect(body.error.details?.[0]?.path).toBe("date");
+      expect(services.getLocationSlots).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 404 for a hidden location", async () => {
+    const res = await app().request("/api/v1/locations/tempe/slots?date=2026-12-05", auth);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /api/v1/catalog and /specials", () => {
+  it("returns the catalog for a location", async () => {
+    const res = await app().request("/api/v1/catalog?locationId=mesa", auth);
+    expect(res.status).toBe(200);
+    const body = CatalogResponse.parse(await res.json());
+    expect(body.locationId).toBe("mesa");
+    expect(body.categories[0]?.products[0]).toMatchObject({ priceCents: 499, regularPriceCents: 549 });
+  });
+
+  it("returns the specials for a location", async () => {
+    const res = await app().request("/api/v1/specials?locationId=mesa", auth);
+    expect(res.status).toBe(200);
+    expect(SpecialsResponse.parse(await res.json()).products).toHaveLength(1);
+  });
+
+  it.each(["/api/v1/catalog", "/api/v1/specials"])("%s requires a valid locationId", async (path) => {
+    for (const qs of ["", "?locationId=", "?locationId=MESA"]) {
+      const res = await app().request(`${path}${qs}`, auth);
+      expect(res.status).toBe(400);
+      expect(ErrorResponse.parse(await res.json()).error.code).toBe("VALIDATION");
+    }
+  });
+
+  it.each(["/api/v1/catalog", "/api/v1/specials"])("%s returns 404 for a hidden location", async (path) => {
+    const res = await app().request(`${path}?locationId=tempe`, auth);
+    expect(res.status).toBe(404);
+    expect(ErrorResponse.parse(await res.json()).error.code).toBe("LOCATION_NOT_FOUND");
+  });
+});
+
+describe("unexpected errors", () => {
+  it("return a generic 500 without leaking the internal message", async () => {
+    const services = fakeServices({
+      getCatalog: vi.fn(async () => {
+        throw new Error("connection to 10.0.0.5 refused, password=hunter2");
+      }),
+    });
+    const res = await app(services).request("/api/v1/catalog?locationId=mesa", auth);
+    expect(res.status).toBe(500);
+    const body = ErrorResponse.parse(await res.json());
+    expect(body.error.code).toBe("INTERNAL");
+    expect(JSON.stringify(body)).not.toMatch(/10\.0\.0\.5|hunter2/);
+    expect(res.headers.get("x-request-id")).toBeTruthy();
+  });
+});

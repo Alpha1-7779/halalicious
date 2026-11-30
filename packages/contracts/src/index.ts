@@ -27,17 +27,20 @@ export const ErrorResponse = z.object({
   error: z.object({
     code: z.string(),
     message: z.string(),
+    /** Validation issues, only for `VALIDATION`. */
+    details: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;
 
-/** All money is stored and passed as integer cents. */
-export const Cents = z.number().int().nonnegative();
-
-/** 1250 -> "$12.50" */
-export function formatUsd(cents: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-}
+/** Error codes the API returns in `error.code`. */
+export const ERROR_CODES = ["VALIDATION", "UNAUTHORIZED", "NOT_FOUND", "LOCATION_NOT_FOUND", "INTERNAL"] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The business runs on Arizona time (no daylight saving). */
 export const BUSINESS_TIMEZONE = "America/Phoenix";
+
+export * from "./money";
+export * from "./time";
+export * from "./locations";
+export * from "./catalog";

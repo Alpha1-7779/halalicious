@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
+import type { PgDatabase } from "drizzle-orm/pg-core";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { envInt } from "../env";
@@ -7,6 +8,8 @@ import { logger } from "../logger";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema> & { $client: pg.Pool };
+/** The shared database or an open transaction: what services accept, so tests can roll back. */
+export type DbOrTx = PgDatabase<NodePgQueryResultHKT, typeof schema>;
 
 let pool: pg.Pool | undefined;
 let db: Db | undefined;

@@ -1,0 +1,168 @@
+// Catalog and location services against a real, seeded Postgres (skipped without TEST_DATABASE_URL).
+
+import { and, eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Db, DbOrTx } from "../db/client";
+import { locationClosedDates, locationProducts, locations, products } from "../db/schema";
+import { openTestDb, TEST_DATABASE_URL, withRollback } from "../db/test-db";
+import { loadSeedData } from "../seed/data";
+import { seedDatabase } from "../seed/seed";
+import { getCatalog, getSpecials } from "./catalog";
+import { LocationNotFoundError } from "./errors";
+import { getLocation, getLocationSlots, listLocations } from "./locations";
+
+// Saturday 2026-12-05, 14:10 Phoenix (UTC−7).
+const now = new Date("2026-12-05T21:10:00Z");
+const data = loadSeedData();
+
+describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", () => {
+  let db: Db;
+  let close: () => Promise<void>;
+
+  beforeAll(async () => {
+    ({ db, close } = await openTestDb());
+  });
+  afterAll(async () => {
+    await close?.();
+  });
+
+  /** Seeds inside a rolled-back transaction and hands the transaction to the test. */
+  const seeded = (fn: (tx: DbOrTx) => Promise<void>) =>
+    withRollback(db, async (tx) => {
+      await seedDatabase(tx, data);
+      await fn(tx);
+    });
+
+  describe("catalog", () => {
+    it("lists every seeded product at Mesa, grouped by category in sort order", async () => {
+      await seeded(async (tx) => {
+        const catalog = await getCatalog("mesa", { db: tx, now });
+        expect(catalog.map((c) => c.slug)).toEqual(data.catalog.categories.map((c) => c.slug));
+        expect(catalog.flatMap((c) => c.products)).toHaveLength(66);
+      });
+    });
+
+    it("returns Ask for price products with a null price", async () => {
+      await seeded(async (tx) => {
+        const all = (await getCatalog("mesa", { db: tx, now })).flatMap((c) => c.products);
+        expect(all.filter((p) => p.priceCents === null)).toHaveLength(23);
+      });
+    });
+
+    it("returns quantities as numbers and the product's option groups", async () => {
+      await seeded(async (tx) => {
+        const chicken = (await getCatalog("mesa", { db: tx, now }))[0]!.products.find((p) => p.plu === 101)!;
+        expect(chicken).toMatchObject({ unit: "lb", priceCents: 349, minQty: 0.5, stepQty: 0.5 });
+        expect(chicken.options.map((o) => o.id).sort()).toEqual(["bone", "cut", "skin"]);
+        expect(chicken.options.find((o) => o.id === "cut")?.choices).toContain("Curry cut (small)");
+      });
+    });
+
+    it("hides inactive products and products switched off at the location", async () => {
+      await seeded(async (tx) => {
+        await tx.update(products).set({ active: false }).where(eq(products.plu, 101));
+        const [p102] = await tx.select({ id: products.id }).from(products).where(eq(products.plu, 102));
+        await tx
+          .update(locationProducts)
+          .set({ active: false })
+          .where(and(eq(locationProducts.locationId, "mesa"), eq(locationProducts.productId, p102!.id)));
+
+        const plus = (await getCatalog("mesa", { db: tx, now })).flatMap((c) => c.products.map((p) => p.plu));
+        expect(plus).not.toContain(101);
+        expect(plus).not.toContain(102);
+        // Still sold at another stop.
+        const chandler = (await getCatalog("chandler", { db: tx, now })).flatMap((c) => c.products.map((p) => p.plu));
+        expect(chandler).toContain(102);
+      });
+    });
+
+    it("lists the seeded specials with the regular price for the strike-through", async () => {
+      await seeded(async (tx) => {
+        const specials = await getSpecials("mesa", { db: tx, now });
+        expect(specials.map((p) => p.plu)).toEqual([105, 401, 607]);
+        expect(specials[0]).toMatchObject({ priceCents: 499, regularPriceCents: 549 });
+      });
+    });
+
+    it("drops a special once it has ended and shows the regular price", async () => {
+      await seeded(async (tx) => {
+        await tx.update(products).set({ specialEndsAt: new Date(now.getTime() - 1) }).where(eq(products.plu, 105));
+        expect((await getSpecials("mesa", { db: tx, now })).map((p) => p.plu)).toEqual([401, 607]);
+        const p105 = (await getCatalog("mesa", { db: tx, now })).flatMap((c) => c.products).find((p) => p.plu === 105);
+        expect(p105).toMatchObject({ priceCents: 549, regularPriceCents: null });
+      });
+    });
+
+    it("refuses hidden, deleted and unknown locations", async () => {
+      await seeded(async (tx) => {
+        await tx.update(locations).set({ hidden: true }).where(eq(locations.id, "tempe"));
+        await tx.update(locations).set({ deletedAt: sql`now()` }).where(eq(locations.id, "tucson"));
+        for (const id of ["tempe", "tucson", "nowhere"]) {
+          await expect(getCatalog(id, { db: tx, now })).rejects.toBeInstanceOf(LocationNotFoundError);
+          await expect(getSpecials(id, { db: tx, now })).rejects.toBeInstanceOf(LocationNotFoundError);
+        }
+      });
+    });
+  });
+
+  describe("locations", () => {
+    it("lists visible locations in seed order with today's hours", async () => {
+      await seeded(async (tx) => {
+        await tx.update(locations).set({ hidden: true }).where(eq(locations.id, "tempe"));
+        await tx.update(locations).set({ deletedAt: sql`now()` }).where(eq(locations.id, "tucson"));
+        const list = await listLocations({ db: tx, now });
+        expect(list.map((l) => l.id)).toEqual(["mesa", "chandler", "peoria", "scottsdale", "queen-creek"]);
+        expect(list[0]).toMatchObject({ kind: "storefront", todayHours: { from: "10:00", to: "19:00" } });
+        expect(list[0]?.nextOpenDay).toEqual({ date: "2026-12-05", from: "10:00", to: "19:00" });
+        expect(list.find((l) => l.id === "queen-creek")?.confirmed).toBe(false);
+      });
+    });
+
+    it("returns one location with weekly hours and closed dates in its window", async () => {
+      await seeded(async (tx) => {
+        await tx.insert(locationClosedDates).values([
+          { locationId: "mesa", date: "2026-12-25", reason: "Christmas" }, // beyond 7 days ahead
+          { locationId: "mesa", date: "2026-12-08", reason: "Inventory" },
+          { locationId: "mesa", date: "2026-12-01", reason: "Past" },
+        ]);
+        const mesa = await getLocation("mesa", { db: tx, now });
+        expect(mesa.weeklyHours.sun).toEqual({ open: true, from: "10:00", to: "19:00" });
+        expect(mesa).toMatchObject({ slotMinutes: 30, daysAhead: 7 });
+        expect(mesa.closedDates).toEqual([{ date: "2026-12-08", reason: "Inventory" }]);
+      });
+    });
+
+    it("refuses a hidden location", async () => {
+      await seeded(async (tx) => {
+        await tx.update(locations).set({ hidden: true }).where(eq(locations.id, "tempe"));
+        await expect(getLocation("tempe", { db: tx, now })).rejects.toBeInstanceOf(LocationNotFoundError);
+        await expect(getLocationSlots("tempe", "2026-12-05", { db: tx, now })).rejects.toBeInstanceOf(
+          LocationNotFoundError,
+        );
+      });
+    });
+
+    it("at 14:10 Arizona time Mesa's first slot today is 4:30 PM and the last 6:30 PM", async () => {
+      await seeded(async (tx) => {
+        const slots = await getLocationSlots("mesa", "2026-12-05", { db: tx, now });
+        expect(slots[0]).toEqual({ startsAt: "2026-12-05T23:30:00.000Z", label: "4:30 PM" });
+        expect(slots.at(-1)).toEqual({ startsAt: "2026-12-06T01:30:00.000Z", label: "6:30 PM" });
+        expect(slots).toHaveLength(5);
+      });
+    });
+
+    it("has no slots on a closed date", async () => {
+      await seeded(async (tx) => {
+        await tx.insert(locationClosedDates).values({ locationId: "mesa", date: "2026-12-07", reason: null });
+        expect(await getLocationSlots("mesa", "2026-12-07", { db: tx, now })).toEqual([]);
+        expect((await getLocationSlots("mesa", "2026-12-06", { db: tx, now })).length).toBeGreaterThan(0);
+      });
+    });
+
+    it("has no slots on a truck's closed weekday", async () => {
+      await seeded(async (tx) => {
+        expect(await getLocationSlots("chandler", "2026-12-07", { db: tx, now })).toEqual([]); // Monday
+      });
+    });
+  });
+});
