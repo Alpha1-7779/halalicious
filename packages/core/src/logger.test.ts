@@ -1,5 +1,6 @@
+import pino from "pino";
 import { describe, expect, it } from "vitest";
-import { safeError } from "./logger";
+import { logger, safeError } from "./logger";
 
 // Unlabelled personal data and a secret, in ordinary prose (no "password=" style key).
 const PERSONAL = "Jane Example 12 Example Rd +14805550101 jane@example.com";
@@ -65,5 +66,18 @@ describe("safeError", () => {
 
   it("handles thrown non-Error values without logging them", () => {
     expect(safeError(`${PERSONAL} ${SECRET}`)).toEqual({ type: "NonError", message: "details withheld" });
+  });
+});
+
+describe("logger err serializer", () => {
+  it("passes an `err` field through safeError so the message never reaches the log line", () => {
+    // pino keeps the configured serializers behind a symbol it does not type.
+    const serializers = (logger as unknown as Record<symbol, { err: (err: unknown) => unknown }>)[
+      pino.symbols.serializersSym
+    ];
+    const serialize = serializers!.err;
+    const out = serialize(new Error(`order failed for ${PERSONAL}, key ${SECRET}`));
+    expect(leaks(out)).toEqual([]);
+    expect(out).toMatchObject({ type: "Error", message: "details withheld" });
   });
 });

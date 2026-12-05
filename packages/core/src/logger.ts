@@ -5,6 +5,8 @@ export const logger = pino({
   level: process.env.LOG_LEVEL ?? "info",
   base: { service: process.env.SERVICE_NAME ?? "app" },
   timestamp: pino.stdTimeFunctions.isoTime,
+  // Every `{ err }` field passes through safeError, so no call site can log a raw message.
+  serializers: { err: (err: unknown) => safeError(err) },
 });
 
 export type Logger = typeof logger;
