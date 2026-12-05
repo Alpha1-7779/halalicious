@@ -43,6 +43,9 @@ RUN pnpm -r build
 # --legacy keeps `pnpm deploy` working without inject-workspace-packages (pnpm 10+)
 RUN pnpm --filter=@halalicious/api    deploy --prod --legacy /out/api \
  && pnpm --filter=@halalicious/worker deploy --prod --legacy /out/worker
+# tsup bundles the workspace packages into dist/, so drop the TypeScript sources and tests that
+# `pnpm deploy` copies into node_modules. The images carry build output and npm deps only.
+RUN rm -rf /out/*/node_modules/@halalicious /out/*/node_modules/.pnpm/@halalicious* /out/*/node_modules/.pnpm/node_modules/@halalicious
 
 # ---------- runtime: shared slim base for every image ----------
 FROM node:${NODE_VERSION} AS runtime
