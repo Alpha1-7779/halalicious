@@ -36,7 +36,7 @@ Cost: Starter web service (always on) + Postgres Basic-256mb + storage, about $1
 | `SESSION_SECRET` | another long random string |
 | `PUBLIC_BASE_URL` | `https://<your-domain>` |
 | `TZ` | `America/Phoenix` |
-| `SITE_ENV` | `test` for hal.tst.wedigitiz.com; `production` only on the owner's real domain (allows Google indexing) |
+| `SITE_ENV` | **Required.** `test` for hal.tst.wedigitiz.com; `production` only on the owner's real domain. Blank or missing = the whole site is `noindex`, so Google never lists it |
 | `OWNER_EMAILS`, `RESEND_API_KEY`, `EMAIL_FROM`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_*` | fill in as each account is ready (used from Step 3) |
 
 Do not set `PORT`; Render provides it and the web server reads it.

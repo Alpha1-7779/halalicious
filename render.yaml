@@ -32,6 +32,9 @@ services:
         value: "60"
       - key: TZ
         value: America/Phoenix
+      # Blank or missing = noindex everywhere. Set "production" on the owner's real domain only.
+      - key: SITE_ENV
+        sync: false
       - key: API_SERVICE_TOKEN
         generateValue: true
       - key: SESSION_SECRET
