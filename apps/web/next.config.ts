@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source.
   transpilePackages: ["@halalicious/contracts"],
   poweredByHeader: false,
+  // Never serve source maps to the browser. Server-side maps stay in the image for error traces.
+  productionBrowserSourceMaps: false,
 };
 
 export default nextConfig;
