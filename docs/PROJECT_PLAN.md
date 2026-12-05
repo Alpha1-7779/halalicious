@@ -5,7 +5,7 @@ This file tracks **who does what, with which tool, and where it stands**. Update
 PR that finishes a task. Step 2 detail lives in `docs/specs/step-2-tasks.md`; later steps get their own
 spec and task split when they start.
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-05. Per-task acceptance checks and sign-off: `docs/UAT_CHECKLIST.md`.
 
 ## How to read this
 
@@ -25,7 +25,8 @@ Rules for every task: `AGENTS.md`, one worktree per agent (`docs/agents-worktree
 | 0 · Foundation | Monorepo, Docker, CI/CD, Render, agent harness | ✅ Done |
 | 1 · Skeleton | Settings table, health checks, worker loop | ✅ Done |
 | 2 · Storefront | Catalog, locations, pickup rules, specials, branding | 🔄 Code done; owner review open |
-| 2.1 · Review follow-ups | Fixes from the 2026-12-05 repo review | 🔄 1 of 5 done |
+| 2.1 · Review follow-ups | Fixes from the 2026-12-05 repo review | 🔄 1 of 6 done |
+| 2b · Demo look and published pickups | Demo tokens and dark mode, location tiles, owner-published pickup windows, seasonal sale | ⏸ Spec on `feature/step2b-spec`, merge pending |
 | 3 · Ordering | Cart, checkout, orders, stock reservation, outbox, emails, Telegram, customer sign-in | ⬜ Not started |
 | 4 · Admin console | Orders, stock, inventory, locations, customers, staff, banners, settings, reports | ⬜ Not started |
 | 5 · Launch hardening | Backups, Sentry, Gitleaks, Cloudflare, domain, SEO, owner training | ⬜ Not started |
@@ -80,6 +81,22 @@ Spec: `docs/specs/step-2-catalog-locations.md`. Tasks: `docs/specs/step-2-tasks.
 | R4 | Vitest for `apps/web/src/lib/storefront.ts` and `api.ts`; replace the "no tests yet" script | Codex | `testing` | ⬜ Not started |
 | R5 | Drop the N+1 slot fetch: add the first open slot to `LocationSummary.nextOpenDay`; web stops calling `/slots` per location | Claude Code | `api-endpoint`, `ui-page` | ⬜ Not started |
 | R6 | Web fails fast when `API_SERVICE_TOKEN` is unset in production; decide whether `/ready` stays public; delete unused `seed/preorder.json` or wire it up | Codex | — | ⬜ Not started |
+
+## Step 2b · Demo look and owner-published pickups — ⏸ Spec merge pending
+
+Spec and ADR-0002 live on branch `feature/step2b-spec` (docs only, merges clean). Tasks start after it merges.
+Supersedes weekly hours as the source of pickup availability.
+
+| # | Task | Tool | Skills | Status |
+|---|---|---|---|---|
+| B1 | Merge the Step 2b spec and ADR-0002; add the ADR row to `docs/adr/README.md`; task split | Gowtham + Claude Code | `feature-development` | ⬜ |
+| B2 | Schema: `pickup_windows` (location, Arizona date, start, end); `settings.seasonal_sale`; seed sample windows relative to run date, marked as samples | Claude Code | `database-migration` | ⬜ |
+| B3 | `generateSlots` takes a window instead of weekly hours; locations service reports next published pickup; contracts updated | Claude Code | `order-domain-rules`, `api-endpoint`, `testing` | ⬜ |
+| B4 | Demo colour tokens with light and dark via `prefers-color-scheme`; contrast pass | Codex | `ui-page`, `impeccable` | ⬜ |
+| B5 | Home: hero, "Order in three steps", halal badge, seasonal-sale top bar and panel, location tiles | Codex | `ui-page` | ⬜ |
+| B6 | Location store page replaces `/shop?location=` chips; "Not available" days; "Pickup times coming soon" | Codex | `ui-page` | ⬜ |
+| B7 | Reserve panel: item, quantity, location, preferred day; "Send on WhatsApp" with the business number from env | Codex | `ui-page` | ⬜ |
+| B8 | Deploy to test; owner compares against the approved demo | Gowtham + Owner | `release-deploy` | ⬜ |
 
 ## Step 3 · Ordering — ⬜ Not started
 
