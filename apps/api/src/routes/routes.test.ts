@@ -9,6 +9,7 @@ import {
   type LocationDetail as LocationDetailT,
 } from "@halalicious/contracts";
 import { LocationNotFoundError, logger } from "@halalicious/core";
+import pino from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import type { ApiServices } from "./services";
@@ -216,14 +217,18 @@ describe("unexpected errors", () => {
       expect(res.status).toBe(500);
 
       expect(logError).toHaveBeenCalledOnce();
-      // Expand Error objects like pino does; plain JSON.stringify would print them as {}.
-      const logged = JSON.stringify(logError.mock.calls[0], (_key, value: unknown) =>
-        value instanceof Error ? { ...value, message: value.message, stack: value.stack } : value,
-      );
+      // Run the logged `err` through the logger's real serializer: that is what reaches stdout.
+      const serializers = (logger as unknown as Record<symbol, { err: (err: unknown) => unknown }>)[
+        pino.symbols.serializersSym
+      ];
+      const fields = logError.mock.calls[0]?.[0] as unknown as { err: unknown; requestId: string; path: string };
+      const written = { ...fields, err: serializers!.err(fields.err) };
+      const logged = JSON.stringify([written, logError.mock.calls[0]?.[1]]);
       expect(logged).not.toContain("hunter2");
       expect(logged).not.toContain("4805550101"); // query string is not logged
       expect(logged).toContain(res.headers.get("x-request-id")!);
-      expect(logError.mock.calls[0]?.[0]).toMatchObject({ err: { type: "Error" }, path: "/api/v1/catalog" });
+      // The type and stack must survive; scrubbing twice used to leave "NonError" and no stack.
+      expect(written).toMatchObject({ err: { type: "Error", stack: expect.stringContaining("at ") }, path: "/api/v1/catalog" });
     } finally {
       logError.mockRestore();
     }

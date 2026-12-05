@@ -13,13 +13,13 @@ const services = [
   {
     name: "api",
     cwd: path.join(root, "api"),
-    args: ["dist/server.js"],
+    args: ["--enable-source-maps", "dist/server.js"],
     env: { PORT: apiPort, HOST: "127.0.0.1" },
   },
   {
     name: "worker",
     cwd: path.join(root, "worker"),
-    args: ["dist/worker.js"],
+    args: ["--enable-source-maps", "dist/worker.js"],
     env: { WORKER_MODE: env.WORKER_MODE ?? "loop" },
   },
   {
