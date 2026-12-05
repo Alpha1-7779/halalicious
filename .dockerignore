@@ -11,7 +11,6 @@
 !.env.example
 docker-compose*.yml
 docker-bake.hcl
-README.md
 .vscode
 
 # Development-only agent harness and docs: never shipped in images
@@ -23,3 +22,8 @@ CLAUDE.md
 .claude
 .impeccable
 docs
+.worktrees
+
+# No Markdown in the build context except the root README.
+**/*.md
+!README.md

@@ -19,3 +19,8 @@ next-env.d.ts
 **/skills/impeccable/scripts/bin/
 .impeccable/*
 !.impeccable/config.json
+
+# Project tracking files are kept in the team's OneDrive (Projects/Halalicious/project), not in git.
+docs/PROJECT_PLAN.md
+docs/UAT_CHECKLIST.md
+*Project_Tracker.xlsx
