@@ -41,8 +41,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline
 RUN pnpm -r build
 # --legacy keeps `pnpm deploy` working without inject-workspace-packages (pnpm 10+)
-RUN pnpm --filter=@halalicious/api    deploy --prod --legacy /out/api \
- && pnpm --filter=@halalicious/worker deploy --prod --legacy /out/worker
+# --no-optional: drizzle-orm lists @types/pg as an optional peer, which our devDependency satisfies,
+# so without it the type packages (and @types/node) land in the production images.
+RUN pnpm --filter=@halalicious/api    deploy --prod --no-optional --legacy /out/api \
+ && pnpm --filter=@halalicious/worker deploy --prod --no-optional --legacy /out/worker
 # tsup bundles the workspace packages into dist/, so drop the TypeScript sources and tests that
 # `pnpm deploy` copies into node_modules. The images carry build output and npm deps only.
 RUN rm -rf /out/*/node_modules/@halalicious /out/*/node_modules/.pnpm/@halalicious* /out/*/node_modules/.pnpm/node_modules/@halalicious
@@ -80,7 +82,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD wget -qO- "http://127.0.0.1:${PORT}/health" >/dev/null || exit 1
 # Run migrations with: docker run ... halalicious-api node dist/migrate.js
 # Load seed data with: docker run ... halalicious-api node dist/seed.js   (all-in-one: /app/api/dist/seed.js)
-CMD ["node", "dist/server.js"]
+CMD ["node", "--enable-source-maps", "dist/server.js"]
 
 # ---------- worker: outbox sender, reminders, order expiry ----------
 # WORKER_MODE=loop  -> runs forever (every WORKER_INTERVAL_SECONDS)
@@ -89,7 +91,7 @@ FROM runtime AS worker
 COPY --from=build --chown=app:app /out/worker ./
 USER app
 ENV WORKER_MODE=loop WORKER_INTERVAL_SECONDS=60
-CMD ["node", "dist/worker.js"]
+CMD ["node", "--enable-source-maps", "dist/worker.js"]
 
 # ---------- all: web + api + worker in one container ----------
 FROM runtime AS all

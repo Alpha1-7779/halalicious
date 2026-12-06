@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsup --watch --onSuccess \"node --env-file-if-exists=../../.env dist/worker.js\"",
     "build": "tsup",
-    "start": "node dist/worker.js",
+    "start": "node --enable-source-maps dist/worker.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
