@@ -79,19 +79,28 @@ const SiteFile = z.object({
 
 export type CatalogSeed = z.infer<typeof CatalogFile>;
 export type LocationsSeed = z.infer<typeof LocationsFile>;
+/** settings.json: default owner settings (Steps 3-4 spec). Values are validated by their contracts when read. */
+const SettingsFile = z.object({
+  settings: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/, "setting keys are snake_case"), z.json()),
+});
+
 export type SiteSeed = z.infer<typeof SiteFile>;
+export type SettingsSeed = Record<string, z.infer<ReturnType<typeof z.json>>>;
 export interface SeedData {
   catalog: CatalogSeed;
   locations: LocationsSeed;
   /** null = no site settings to seed. */
   site: SiteSeed | null;
+  /** Default owner settings; empty = none to seed. */
+  settings: SettingsSeed;
 }
 
 /** Validates raw seed objects and their cross-references. Throws with every problem found. */
-export function parseSeedData(raw: { catalog: unknown; locations: unknown; site?: unknown }): SeedData {
+export function parseSeedData(raw: { catalog: unknown; locations: unknown; site?: unknown; settings?: unknown }): SeedData {
   const catalog = CatalogFile.parse(raw.catalog);
   const locations = LocationsFile.parse(raw.locations);
   const site = raw.site === undefined ? null : SiteFile.parse(raw.site);
+  const ownerSettings = raw.settings === undefined ? {} : SettingsFile.parse(raw.settings).settings;
 
   const problems: string[] = [];
   const dupes = (values: (string | number)[]) => values.filter((v, i) => values.indexOf(v) !== i);
@@ -115,12 +124,16 @@ export function parseSeedData(raw: { catalog: unknown; locations: unknown; site?
     }
   }
 
+  for (const key of ["seasonal_sale", "announcement"]) {
+    if (key in ownerSettings) problems.push(`settings.json: ${key} belongs in preorder.json`);
+  }
+
   if (problems.length) throw new Error(`Invalid seed data:\n- ${problems.join("\n- ")}`);
-  return { catalog, locations, site };
+  return { catalog, locations, site, settings: ownerSettings };
 }
 
-/** Reads catalog.json, locations.json and preorder.json from `dir` (default packages/core/seed). */
+/** Reads catalog.json, locations.json, preorder.json and settings.json from `dir` (default packages/core/seed). */
 export function loadSeedData(dir: string = DEFAULT_SEED_DIR): SeedData {
   const read = (file: string): unknown => JSON.parse(readFileSync(path.join(dir, file), "utf8"));
-  return parseSeedData({ catalog: read("catalog.json"), locations: read("locations.json"), site: read("preorder.json") });
+  return parseSeedData({ catalog: read("catalog.json"), locations: read("locations.json"), site: read("preorder.json"), settings: read("settings.json") });
 }

@@ -258,6 +258,8 @@ export async function seedDatabase(db: SeedDb, data: SeedData, { at = new Date()
         ])
         .onConflictDoNothing();
     }
+    const defaults = Object.entries(data.settings).map(([key, value]) => ({ key, value }));
+    if (defaults.length) await tx.insert(settings).values(defaults).onConflictDoNothing();
 
     return {
       categories: await tx.$count(categories),
