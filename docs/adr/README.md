@@ -9,3 +9,4 @@ Design source of truth: **Halalicious MVP — Architecture & Design**
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-mvp-stack-and-hosting.md) | MVP stack, app shape and hosting | Accepted |
+| [0002](0002-owner-published-pickup-windows.md) | Pickup times come from owner-published windows, not weekly hours | Accepted |
