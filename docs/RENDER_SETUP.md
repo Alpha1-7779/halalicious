@@ -38,7 +38,9 @@ Cost: Starter web service (always on) + Postgres Basic-256mb + storage, about $1
 | `TZ` | `America/Phoenix` |
 | `SITE_ENV` | **Required.** `test` for hal.tst.wedigitiz.com; `production` only on the owner's real domain. Blank or missing = the whole site is `noindex`, so Google never lists it |
 | `BUSINESS_PHONE`, `BUSINESS_WHATSAPP` | Storefront contact numbers in E.164 (`+1` and 10 digits). `BUSINESS_WHATSAPP` is the chat the Reserve panel opens: a test number on the test site, the owner's business number in production. Blank or invalid = not shown |
-| `OWNER_EMAILS`, `RESEND_API_KEY`, `EMAIL_FROM`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_*` | fill in as each account is ready (used from Step 3) |
+| `RESEND_API_KEY` | A Resend API key with **Sending access** only, limited to the domain `mail.wedigitiz.com`, named `halalicious-app` (create it at https://resend.com/api-keys). Never use a full-access key here. Used from Step 3 |
+| `EMAIL_FROM` | `order_noreply@mail.wedigitiz.com` (the verified Resend sending domain) |
+| `OWNER_EMAILS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_*` | fill in as each account is ready (used from Step 3) |
 
 Do not set `PORT`; Render provides it and the web server reads it.
 
