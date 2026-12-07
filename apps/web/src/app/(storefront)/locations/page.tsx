@@ -22,24 +22,26 @@ async function LocationCard({ location }: { location: LocationDetail }) {
   const whatsappUrl = publicWebUrl(location.whatsappUrl);
 
   return (
-    <article id={`location-${location.id}`} className="flex h-full scroll-mt-4 flex-col gap-4 rounded-2xl border border-brand-green/20 bg-white p-5 sm:p-6">
+    <article id={`location-${location.id}`} className="flex h-full scroll-mt-4 flex-col gap-4 rounded-2xl border border-demo-line bg-demo-card p-5 sm:p-6">
       <div className="space-y-2">
-        <Badge>{location.kind === "storefront" ? "Storefront" : "Truck stop"}</Badge>
+        <Badge tone={location.kind === "storefront" ? "saffron" : "truck"}>
+          {location.kind === "storefront" ? "Storefront" : "Truck stop"}
+        </Badge>
         <h2 className="wrap-anywhere">{location.name}</h2>
-        <address className="not-italic text-brand-ink">
+        <address className="not-italic text-demo-mute">
           {location.address}<br />
           {location.city}, {location.state} {location.zip}
         </address>
-        {!location.confirmed && <p className="font-semibold text-brand-oxblood">Address pending confirmation</p>}
+        {!location.confirmed && <p className="font-semibold text-demo-mute">Address pending confirmation</p>}
         <div className="flex flex-wrap gap-x-4">
           <a href={mapUrl} className="inline-flex min-h-11 items-center font-bold underline">View map<span className="sr-only"> for {location.name}</span></a>
           {whatsappUrl && <a href={whatsappUrl} className="inline-flex min-h-11 items-center font-bold underline">WhatsApp<span className="sr-only"> for {location.name}</span></a>}
         </div>
       </div>
-      <p className="rounded-xl bg-brand-cream px-3 py-2 font-bold"><PickupTime pickup={pickup} /></p>
+      <p className="rounded-xl bg-demo-bg px-3 py-2 font-bold"><PickupTime pickup={pickup} /></p>
       <div>
         <h3>Weekly hours</h3>
-        <dl className="mt-2 divide-y divide-brand-green/15 text-brand-ink">
+        <dl className="mt-2 divide-y divide-demo-line text-demo-mute">
           {weekdays.map(([key, day]) => {
             const hours = location.weeklyHours[key];
             return (
@@ -54,14 +56,14 @@ async function LocationCard({ location }: { location: LocationDetail }) {
       <div>
         <h3>Upcoming closures</h3>
         {location.closedDates.length ? (
-          <ul className="mt-2 space-y-1 text-brand-ink">
+          <ul className="mt-2 space-y-1 text-demo-mute">
             {location.closedDates.map(({ date, reason }) => (
               <li key={date} className="wrap-anywhere">
                 <time dateTime={date}>{formatPickupDate(date)}</time>{reason && ` · ${reason}`}
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 text-brand-ink">No closures listed in the upcoming pickup window.</p>}
+        ) : <p className="mt-2 text-pretty text-demo-mute">No closures listed in the upcoming pickup window.</p>}
       </div>
       <ButtonLink href={shopHref(location.id)} className="mt-auto self-start">
         Shop this location<span className="sr-only"> · {location.name}</span>
@@ -77,7 +79,7 @@ export default async function LocationsPage() {
   return (
     <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8">
       <h1>Pickup locations</h1>
-      <p id="pickup-hours" className="mt-3 scroll-mt-4 text-lg text-brand-ink">
+      <p id="pickup-hours" className="mt-3 scroll-mt-4 text-lg text-demo-mute">
         Find the Mesa storefront or a truck stop near you. All hours are Arizona time.
       </p>
       {details.length > 0 ? (

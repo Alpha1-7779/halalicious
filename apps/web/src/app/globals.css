@@ -1,28 +1,65 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-green: #14361f;
-  --color-brand-green-light: #1f4d2e;
-  --color-brand-gold: #d4a23a;
-  --color-brand-orange: #d9661f;
-  --color-brand-oxblood: #361e14;
-  --color-brand-saffron: #f7c21e;
-  --color-brand-cream: #fbf6ea;
-  --color-brand-ink: #1b1b1b;
+  --color-demo-ox: #361e14;
+  --color-demo-ox2: #1f1612;
+  --color-demo-saf: #f7c21e;
+  --color-demo-rust: #ab401f;
+  --color-demo-leaf: #3c8b37;
+  --color-demo-cream: #f9e2bf;
+  --color-demo-on-ox: #f8eedc;
+  --color-demo-on-rust: #ffffff;
 }
 
 @theme inline {
+  --color-demo-bg: var(--demo-bg);
+  --color-demo-ink: var(--demo-ink);
+  --color-demo-mute: var(--demo-mute);
+  --color-demo-card: var(--demo-card);
+  --color-demo-line: var(--demo-line);
+  --color-demo-inset-focus: var(--demo-inset-focus);
   --font-sans: var(--font-source-sans), Arial, sans-serif;
   --font-heading: var(--font-archivo), Arial, sans-serif;
 }
 
 @layer base {
-  html {
-    color-scheme: light;
+  :root {
+    color-scheme: light dark;
+    --demo-bg: #fffaf0;
+    --demo-ink: #1f1612;
+    --demo-mute: #6b5444;
+    --demo-card: #ffffff;
+    --demo-line: #ecdcbf;
+    --demo-inset-focus: var(--color-demo-ox);
+    --demo-focus-edge: var(--color-demo-ox);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --demo-bg: #1a120e;
+      --demo-ink: #f8eedc;
+      --demo-mute: #cbb49a;
+      --demo-card: #2a1c15;
+      --demo-line: #4a3226;
+      --demo-inset-focus: var(--color-demo-saf);
+      --demo-focus-edge: transparent;
+    }
   }
 
   body {
-    @apply bg-brand-cream font-sans text-base text-brand-green;
+    @apply bg-demo-bg font-sans text-base text-demo-ink;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-demo-saf);
+    outline-offset: 2px;
+    /* The dark outer edge keeps saffron visible against light surfaces. */
+    box-shadow: 0 0 0 6px var(--demo-focus-edge);
+  }
+
+  ::selection {
+    background: var(--color-demo-saf);
+    color: var(--color-demo-ox2);
   }
 
   h1,

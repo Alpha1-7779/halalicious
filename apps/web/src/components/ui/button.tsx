@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 
 const buttonStyles =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-center text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-not-allowed disabled:border-brand-ink/30 disabled:bg-brand-cream disabled:text-brand-oxblood";
+  "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-center text-base font-bold motion-safe:transition-colors disabled:cursor-not-allowed disabled:border-demo-line disabled:bg-demo-bg disabled:text-demo-mute";
 
 const variants = {
-  primary: "border border-brand-green bg-brand-green text-brand-cream hover:bg-brand-green-light",
-  secondary: "border border-brand-green bg-brand-cream text-brand-green hover:bg-white",
+  primary: "border border-demo-mute bg-demo-rust text-demo-on-rust not-disabled:hover:bg-demo-ox",
+  secondary: "border border-demo-mute bg-demo-bg text-demo-ink not-disabled:hover:bg-demo-card",
 };
 
 type ButtonVariant = keyof typeof variants;
