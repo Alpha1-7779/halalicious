@@ -1,100 +1,98 @@
-import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
-import { PickupTime } from "@/components/shop/pickup-time";
-import { ProductCard } from "@/components/shop/product-card";
-import { SunsetScene } from "@/components/sunset-scene";
+import { LocationTiles } from "@/components/locations/location-tiles";
+import { RESERVE_ANCHOR, ReserveLink } from "@/components/sale/reserve-link";
 import { ButtonLink } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { getCatalog, getLocations, getSpecials } from "@/lib/api";
-import { LOCATION_COOKIE, nextPickup, preferredLocation, shopHref } from "@/lib/storefront";
-import { ORDER_PHONE_DISPLAY, ORDER_PHONE_TEL } from "@/lib/storefront-contact";
+import { getLocations, getSite } from "@/lib/api";
+import { adminPlaceholder } from "@/lib/placeholders";
+
+const orderSteps = [
+  {
+    title: "Choose your stop",
+    description: "Our storefront, or one of our trucks around the Valley.",
+  },
+  {
+    title: "Build your order",
+    description: 'Pick your cuts by the pound. Add notes like "cut curry size" or "skin off".',
+  },
+  {
+    title: "Place your order",
+    description: "Place your order online. We confirm your pickup time, cut it fresh and have it ready when you arrive.",
+  },
+];
 
 export default async function HomePage() {
-  const [locations, jar] = await Promise.all([getLocations(), cookies()]);
-  const selected = preferredLocation(locations, jar.get(LOCATION_COOKIE)?.value);
-  const [categories, specials, pickups] = await Promise.all([
-    selected ? getCatalog(selected.id) : null,
-    selected ? getSpecials(selected.id) : [],
-    Promise.all(locations.map(nextPickup)),
-  ]);
+  const [locations, { seasonalSale }] = await Promise.all([getLocations(), getSite()]);
 
   return (
-    <main id="main-content" className="mx-auto w-full max-w-6xl px-4 pb-14 sm:px-8">
-      <section className="grid items-center gap-6 py-8 sm:py-12 lg:grid-cols-[2fr_3fr]">
-        <div>
-          <h1>Zabiha halal meat, Mesa and on the truck</h1>
-          <p className="mt-4 max-w-lg text-lg text-demo-mute">
-            Shop fresh goat, lamb and chicken at our Mesa storefront and pickup stops across Arizona.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink href={selected ? shopHref(selected.id) : "/locations"}>
-              {selected ? "Browse the shop" : "Find a pickup location"}
-            </ButtonLink>
-            <ButtonLink href={`tel:${ORDER_PHONE_TEL}`} variant="secondary">Call {ORDER_PHONE_DISPLAY}</ButtonLink>
+    <main id="main-content">
+      <section className="bg-linear-to-br from-demo-on-ox to-demo-cream text-demo-ox [--demo-focus-edge:var(--color-demo-ox)]">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 py-10 sm:px-8 lg:grid-cols-2 lg:gap-12 lg:py-14">
+          <div>
+            <h1 className="max-w-[15ch] text-balance text-[clamp(2.5rem,6vw,4.5rem)]">Fresh Zabiha halal meat, on wheels.</h1>
+            <p className="mt-4 max-w-[39ch] text-pretty text-lg sm:text-xl">
+              Hand-cut chicken, lamb, goat and beef from our Mesa storefront and trucks across the Valley.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <ButtonLink href="/locations">Choose your location</ButtonLink>
+              <Link
+                href="#how"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-demo-ox px-5 py-2 font-bold hover:bg-demo-on-ox"
+              >
+                How it works
+              </Link>
+            </div>
           </div>
+          <Image
+            src="/brand/logo-mark.webp"
+            alt=""
+            width={640}
+            height={597}
+            sizes="(min-width: 1024px) 400px, (min-width: 640px) 320px, 232px"
+            className="mx-auto h-auto w-58 max-w-full sm:w-80 lg:w-100"
+            loading="eager"
+          />
         </div>
-        <SunsetScene />
       </section>
 
-      <section className="border-t border-demo-line py-8" aria-labelledby="pickup-heading">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h2 id="pickup-heading">Choose a pickup location</h2>
-          <Link href="/locations" className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">View locations and hours</Link>
-        </div>
-        {locations.length > 0 ? (
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {locations.map((location, index) => (
-              <li key={location.id}>
-                <Link href={shopHref(location.id)} className="group block min-h-11 rounded-2xl border border-demo-mute bg-demo-card px-4 py-3">
-                  <span className="block font-heading font-bold group-hover:underline">{location.name}</span>
-                  <span className="mt-1 block text-demo-mute"><PickupTime pickup={pickups[index] ?? null} /></span>
-                </Link>
+      <div className="mx-auto w-full max-w-6xl px-4 pb-14 sm:px-8">
+        {seasonalSale && (
+          <section id={RESERVE_ANCHOR} aria-labelledby="seasonal-heading" className="mt-8 grid scroll-mt-4 items-center gap-4 rounded-2xl bg-demo-ox px-5 py-6 text-demo-on-ox sm:grid-cols-[1fr_auto] sm:px-7">
+            <div className="min-w-0">
+              <h2 id="seasonal-heading" className="wrap-anywhere">{seasonalSale.name}</h2>
+              <p className="mt-2 max-w-prose wrap-anywhere text-pretty">{seasonalSale.description || adminPlaceholder("Description")}</p>
+            </div>
+            <ReserveLink variant="button" />
+          </section>
+        )}
+
+        <section id="how" aria-labelledby="how-heading" className="scroll-mt-4 py-10 sm:py-12">
+          <h2 id="how-heading">Order in three steps</h2>
+          <ol className="mt-6 grid gap-5 sm:grid-cols-3">
+            {orderSteps.map(({ title, description }) => (
+              <li key={title} className="border-t-4 border-demo-saf pt-4">
+                <h3>{title}</h3>
+                <p className="mt-2 text-pretty text-demo-mute">{description}</p>
               </li>
             ))}
-          </ul>
-        ) : (
-          <div className="mt-4"><EmptyState title="No pickup locations are listed yet" /></div>
-        )}
-      </section>
+          </ol>
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-demo-line bg-demo-card p-5 sm:p-6">
+            <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
+              <circle cx="28" cy="28" r="28" className="fill-demo-leaf" />
+              <path d="m17 28 8 8 14-16" fill="none" className="stroke-demo-on-rust" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div>
+              <h3>Zabiha halal, every cut</h3>
+              <p className="mt-1 text-pretty text-demo-mute">Hand-slaughtered and hand-cut, sold fresh from our own store and trucks.</p>
+            </div>
+          </div>
+        </section>
 
-      {selected && (
-        <>
-          <section className="border-t border-demo-line py-8" aria-labelledby="specials-heading">
-            <h2 id="specials-heading">This week’s specials</h2>
-            <p className="mt-2 text-demo-mute">{selected.name}</p>
-            {specials.length > 0 ? (
-              <ul
-                aria-label="Current specials"
-                tabIndex={0}
-                className="mt-4 grid grid-flow-col auto-cols-[minmax(14rem,80%)] gap-3 overflow-x-auto rounded-lg p-2 pb-3 sm:auto-cols-[minmax(14rem,calc(50%_-_0.5rem))] lg:auto-cols-[minmax(14rem,calc(33.333%_-_0.5rem))]"
-              >
-                {specials.map((product) => <li key={product.id}><ProductCard product={product} /></li>)}
-              </ul>
-            ) : <p className="mt-3">No specials at this stop right now.</p>}
-          </section>
-
-          <section className="border-t border-demo-line pt-8" aria-labelledby="categories-heading">
-            <h2 id="categories-heading">Shop by category</h2>
-            {categories?.length ? (
-              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {categories.map((category) => (
-                  <li key={category.id}>
-                    <Link
-                      href={`${shopHref(selected.id)}#category-${category.id}`}
-                      className="flex h-full min-h-11 items-center justify-between gap-2 rounded-xl border border-demo-mute bg-demo-card px-3 py-3 font-bold hover:underline sm:px-4"
-                    >
-                      <span className="wrap-anywhere">{category.name}</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="mt-4"><EmptyState title="No items at this stop yet" /></div>
-            )}
-          </section>
-        </>
-      )}
+        <section aria-labelledby="locations-heading" className="border-t border-demo-line pt-8">
+          <h2 id="locations-heading">Choose your location</h2>
+          <div className="mt-5"><LocationTiles locations={locations} headingLevel={3} /></div>
+        </section>
+      </div>
     </main>
   );
 }

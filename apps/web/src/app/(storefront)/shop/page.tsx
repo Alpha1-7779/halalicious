@@ -11,7 +11,7 @@ import { StorefrontLoading } from "@/components/shop/storefront-loading";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCatalog, getLocations } from "@/lib/api";
-import { LOCATION_COOKIE, nextPickup, preferredLocation, shopHref } from "@/lib/storefront";
+import { LOCATION_COOKIE, preferredLocation, shopHref } from "@/lib/storefront";
 
 export const metadata: Metadata = { title: "Shop | Halalicious Meats" };
 
@@ -20,15 +20,15 @@ async function ShopContent({ locations, selected, remember }: {
   selected: LocationSummary;
   remember: boolean;
 }) {
-  const [categories, pickup] = await Promise.all([getCatalog(selected.id), nextPickup(selected)]);
+  const categories = await getCatalog(selected.id);
   if (!categories) notFound();
 
   return (
     <main id="main-content" className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-8">
       {remember && <RememberLocation cookieName={LOCATION_COOKIE} locationId={selected.id} />}
       <h1>Shop {selected.name}</h1>
-      <p className="mt-3 text-lg text-demo-mute"><PickupTime pickup={pickup} /></p>
-      <Link href={`/locations#location-${selected.id}`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">Address and hours</Link>
+      <p className="mt-3 text-lg text-demo-mute"><PickupTime pickup={selected.nextPickup} /></p>
+      <Link href={`/locations#location-${selected.id}`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">Location and directions</Link>
       <nav aria-label="Shop by pickup location" className="mt-3">
         <ul className="flex flex-wrap gap-2">
           {locations.map((location) => {

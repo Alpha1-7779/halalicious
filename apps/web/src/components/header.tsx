@@ -12,12 +12,18 @@ export function Header({ locationsHref }: { locationsHref: string }) {
           <Image src="/brand/logo-mark-160.webp" alt="" width={44} height={44} />
           <span className="font-heading text-base font-black sm:text-lg">Halalicious Meats</span>
         </Link>
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" className="flex w-full flex-wrap justify-center gap-x-5 sm:w-auto">
           <Link
             href={locationsHref}
             className="inline-flex min-h-11 items-center rounded-sm font-bold hover:underline focus-visible:shadow-none"
           >
             Locations
+          </Link>
+          <Link
+            href="/#how"
+            className="inline-flex min-h-11 items-center rounded-sm font-bold hover:underline focus-visible:shadow-none"
+          >
+            How it works
           </Link>
         </nav>
       </div>

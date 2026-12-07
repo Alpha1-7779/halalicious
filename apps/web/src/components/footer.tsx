@@ -11,7 +11,7 @@ export function Footer({
 }) {
   const links = [
     { label: "Locations", href: locationsHref },
-    { label: "Pickup hours", href: hoursHref },
+    { label: "Pickup times", href: hoursHref },
     { label: "WhatsApp", href: whatsAppHref },
   ];
 
@@ -20,7 +20,7 @@ export function Footer({
       <div className="mx-auto flex max-w-6xl flex-col gap-x-12 gap-y-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
           <p className="font-heading text-lg font-black">Halalicious Meats</p>
-          <p className="text-demo-saf">Meat on Wheels</p>
+          <p className="text-demo-saf">Zabiha halal meat on wheels · Arizona</p>
         </div>
         <nav aria-label="Footer navigation">
           <ul className="flex flex-wrap gap-x-5">
