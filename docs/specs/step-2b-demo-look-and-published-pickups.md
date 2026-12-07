@@ -153,13 +153,18 @@ Each task: own worktree (`docs/agents-worktrees.md`), `feature-development`, PR 
 Frontend tasks finish with `/impeccable audit` and `/impeccable polish` on the changed pages (both colour schemes,
 390 px) and list what was fixed or deliberately skipped in the PR.
 
+Numbering matches the project tracker (`PROJECT_PLAN.md`, Step 2b).
+
 | Wave | Task | Who | Touches |
 |---|---|---|---|
-| 1 | **B1** Pickup windows: migration, core service, slots from windows, `pickup-days` + `site` routes, contracts, loader script, ADR-0002 accepted | Claude Code | `packages/*`, `apps/api` |
-| 1 | **B2** Theme: demo tokens light/dark in `globals.css`, restyle Step 2 components | Codex | `apps/web/src/app/globals.css`, `apps/web/src/components/ui` |
-| 2 | **B3** Home + banner + `/locations` tiles | Codex | `apps/web/src/app/(storefront)/(home)`, `locations`, header/footer |
-| 2 | **B4** Store page + pickup day/time picker | Claude Code | `apps/web/src/app/(storefront)/shop`, `components/shop` |
-| 3 | **B5** Owner review on hal.tst.wedigitiz.com with the demo side by side | You | — |
+| 0 | **B1** Spec + ADR-0002 merged, ADR index row, this plan aligned to the tracker | Claude Code | `docs/` |
+| 1 | **B2** Schema and seed: `pickup_windows`, settings `seasonal_sale` and `announcement`, sample windows relative to run date | Claude Code | `packages/core/src/db`, `packages/core/src/seed`, `packages/core/seed` |
+| 1 | **B3** Slots from windows, next published pickup in location summaries (closes tracker R5), `/pickup-days` + `/site` routes, contracts | Claude Code | `packages/contracts`, `packages/core/src/services`, `apps/api` |
+| 1 | **B4** Theme: demo tokens light/dark in `globals.css`, restyle Step 2 components, contrast pass | Codex | `apps/web/src/app/globals.css`, `apps/web/src/components/ui` |
+| 2 | **B5** Home: hero, "Order in three steps", halal badge, seasonal-sale top bar and home panel, `/locations` tiles | Codex | `apps/web/src/app/(storefront)/(home)`, `locations`, header/footer |
+| 2 | **B6** Store page: specials, tabs + search, −/+ quantity from ½ lb in ½ lb steps (disabled until Step 3), pickup day/time picker with "Not available" | Codex | `apps/web/src/app/(storefront)/shop`, `components/shop` |
+| 2 | **B7** Reserve panel + prefilled WhatsApp; one contact setting from env (`BUSINESS_WHATSAPP`, call number; closes tracker R2) | Codex | `apps/web/src/components/sale`, `apps/web/src/lib` |
+| 3 | **B8** Deploy to test, set `BUSINESS_WHATSAPP`, run seed; owner compares with the demo | Project lead + owner | — |
 
 ## Decisions (2026-11-30)
 1. Colour scheme follows the visitor's device, as in the demo.
