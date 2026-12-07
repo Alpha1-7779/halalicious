@@ -1,12 +1,15 @@
 {
-  "source": "WeDigitiz demo defaults (public/catalog.js DEFAULT_PREORDER)",
-  "on": true,
-  "navLabel": "Qurbani",
-  "title": "Qurbani pre-orders are open",
-  "text": "Reserve your goat, lamb or cow share for Eid al-Adha. We prepare it Zabiha and have it ready for pickup on your chosen day.",
-  "choices": [
-    "Whole goat (Qurbani)",
-    "Whole lamb (Qurbani)",
-    "Cow share, 1/7 (Qurbani)"
-  ]
+  "source": "WeDigitiz demo defaults (public/catalog.js DEFAULT_PREORDER), reshaped for Step 2b. Expected weights and price per lb are null until the owner confirms them; the site then says 'expected weight to be confirmed'.",
+  "seasonalSale": {
+    "on": true,
+    "navLabel": "Qurbani",
+    "name": "Qurbani pre-orders are open",
+    "description": "Reserve your goat, lamb or cow share for Eid al-Adha. We prepare it Zabiha and have it ready for pickup on your chosen day. The final price is set when we weigh it at pickup.",
+    "items": [
+      { "label": "Whole goat (Qurbani)", "minLb": null, "maxLb": null, "pricePerLbCents": null },
+      { "label": "Whole lamb (Qurbani)", "minLb": null, "maxLb": null, "pricePerLbCents": null },
+      { "label": "Cow share, 1/7 (Qurbani)", "minLb": null, "maxLb": null, "pricePerLbCents": null }
+    ]
+  },
+  "announcement": ""
 }

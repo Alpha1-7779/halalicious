@@ -12,6 +12,8 @@ const counts: SeedCounts = {
   pickupRules: 7,
   closedDates: 0,
   locationProducts: 462,
+  pickupWindows: 26,
+  settings: 2,
 };
 
 function deps(overrides: Partial<SeedCliDeps> = {}) {

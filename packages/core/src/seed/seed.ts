@@ -1,8 +1,11 @@
 // Idempotent seed: upserts the catalog and locations from SeedData in one transaction.
 // Running it twice leaves the same rows. Seeded fields are overwritten with the seed values;
 // location ↔ product links are only added, so later per-location toggles survive a re-run.
+// Sample pickup windows are regenerated on every run; the owner's own windows and owner-edited
+// settings are never overwritten.
 
-import { inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { addDays, phoenixDate, type IsoDate } from "@halalicious/contracts";
+import { and, eq, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
@@ -13,11 +16,14 @@ import {
   locationProducts,
   locations,
   optionGroups,
+  pickupWindows,
   productOptionGroups,
   products,
+  settings,
+  WEEKDAYS,
   type ProductUnit,
 } from "../db/schema";
-import type { SeedData } from "./data";
+import type { LocationsSeed, SeedData } from "./data";
 
 /** A database or an open transaction. */
 export type SeedDb = PgDatabase<NodePgQueryResultHKT, typeof schema>;
@@ -31,6 +37,36 @@ export interface SeedCounts {
   pickupRules: number;
   closedDates: number;
   locationProducts: number;
+  pickupWindows: number;
+  settings: number;
+}
+
+export interface SampleWindow {
+  locationId: string;
+  date: IsoDate;
+  startsAt: string;
+  endsAt: string;
+}
+
+/**
+ * Sample pickup windows for the test site (ADR-0002): each location's seeded weekly hours projected onto
+ * today … today + daysAhead in Arizona time, skipping its closed dates. Not real availability: the owner
+ * publishes that once the publish screen exists (Step 3).
+ */
+export function sampleWindows(locs: LocationsSeed["locations"], today: IsoDate): SampleWindow[] {
+  return locs.flatMap((l) => {
+    const closed = new Set(l.pickup.closedDates.map((d) => (typeof d === "string" ? d : d.date)));
+    return Array.from({ length: l.pickup.daysAhead + 1 }, (_, i) => addDays(today, i)).flatMap((date) => {
+      const hours = l.pickup.hours[WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!];
+      if (!hours.open || closed.has(date)) return [];
+      return [{ locationId: l.id, date, startsAt: hours.from, endsAt: hours.to }];
+    });
+  });
+}
+
+export interface SeedOptions {
+  /** Today for the sample windows; defaults to the current time. */
+  at?: Date;
 }
 
 /** `excluded.<column>`: the value the conflicting INSERT tried to write. */
@@ -42,7 +78,7 @@ export function quantityRules(unit: ProductUnit): { minQty: string; stepQty: str
   return unit === "lb" ? { minQty: "0.50", stepQty: "0.50" } : { minQty: "1.00", stepQty: "1.00" };
 }
 
-export async function seedDatabase(db: SeedDb, data: SeedData): Promise<SeedCounts> {
+export async function seedDatabase(db: SeedDb, data: SeedData, { at = new Date() }: SeedOptions = {}): Promise<SeedCounts> {
   return db.transaction(async (tx) => {
     const { catalog } = data;
 
@@ -198,6 +234,31 @@ export async function seedDatabase(db: SeedDb, data: SeedData): Promise<SeedCoun
     const offered = locs.flatMap((l) => seededProductIds.map((id) => ({ locationId: l.id, productId: id })));
     await tx.insert(locationProducts).values(offered).onConflictDoNothing();
 
+    // 8. Sample pickup windows: replace the previous samples of seeded locations; owner windows win on
+    //    the same start time and are never deleted.
+    const seededLocationIds = locs.map((l) => l.id);
+    await tx
+      .delete(pickupWindows)
+      .where(and(eq(pickupWindows.sample, true), inArray(pickupWindows.locationId, seededLocationIds)));
+    const samples = sampleWindows(locs, phoenixDate(at));
+    if (samples.length) {
+      await tx
+        .insert(pickupWindows)
+        .values(samples.map((w) => ({ ...w, sample: true, note: "Sample time for the test site" })))
+        .onConflictDoNothing();
+    }
+
+    // 9. Owner settings: first values only. Once they exist (or the owner edited them), keep them.
+    if (data.site) {
+      await tx
+        .insert(settings)
+        .values([
+          { key: "seasonal_sale", value: data.site.seasonalSale },
+          { key: "announcement", value: data.site.announcement },
+        ])
+        .onConflictDoNothing();
+    }
+
     return {
       categories: await tx.$count(categories),
       optionGroups: await tx.$count(optionGroups),
@@ -207,6 +268,8 @@ export async function seedDatabase(db: SeedDb, data: SeedData): Promise<SeedCoun
       pickupRules: await tx.$count(locationPickupRules),
       closedDates: await tx.$count(locationClosedDates),
       locationProducts: await tx.$count(locationProducts),
+      pickupWindows: await tx.$count(pickupWindows),
+      settings: await tx.$count(settings),
     };
   });
 }

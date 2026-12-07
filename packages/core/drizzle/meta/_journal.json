@@ -22,6 +22,13 @@
       "when": 1796014586447,
       "tag": "0002_products_whole_units",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796616544331,
+      "tag": "0003_pickup_windows",
+      "breakpoints": true
     }
   ]
 }
