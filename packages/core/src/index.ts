@@ -7,9 +7,11 @@ export { DomainError, LocationNotFoundError } from "./services/errors";
 export {
   getLocation,
   getLocationSlots,
+  getPickupDays,
   listLocations,
   type ServiceOptions,
 } from "./services/locations";
+export { getSiteInfo, type SiteEnv } from "./services/site";
 export { effectivePrice, getCatalog, getSpecials, isSpecialActive } from "./services/catalog";
 export { logger, safeError, type Logger, type SafeError } from "./logger";
 export { runScheduledJobs, type JobResult } from "./jobs/index";

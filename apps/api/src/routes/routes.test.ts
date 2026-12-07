@@ -3,6 +3,8 @@ import {
   ErrorResponse,
   ListLocationsResponse,
   LocationDetail,
+  PickupDaysResponse,
+  SiteResponse,
   SlotsResponse,
   SpecialsResponse,
   type CatalogProduct,
@@ -28,6 +30,7 @@ const mesa: LocationDetailT = {
   mapUrl: null,
   whatsappUrl: null,
   confirmed: true,
+  nextPickup: { date: "2026-12-05", from: "10:00", to: "19:00", startsAt: "2026-12-05T23:30:00.000Z", label: "4:30 PM" },
   todayHours: { from: "10:00", to: "19:00" },
   nextOpenDay: { date: "2026-12-05", from: "10:00", to: "19:00" },
   weeklyHours: Object.fromEntries(
@@ -71,6 +74,24 @@ function fakeServices(overrides: Partial<ApiServices> = {}): ApiServices {
         : notFound(id),
     ),
     getSpecials: vi.fn(async (id: string) => (id === "mesa" ? [product] : notFound(id))),
+    getPickupDays: vi.fn(async (id: string) =>
+      id === "mesa"
+        ? [
+            { date: "2026-12-05", label: "Sat, Dec 5", available: true, windows: [{ from: "10:00", to: "19:00" }] },
+            { date: "2026-12-06", label: "Sun, Dec 6", available: false, windows: [] },
+          ]
+        : notFound(id),
+    ),
+    getSiteInfo: vi.fn(async () => ({
+      seasonalSale: {
+        navLabel: "Qurbani",
+        name: "Qurbani pre-orders are open",
+        description: "Reserve for Eid.",
+        items: [{ label: "Whole goat (Qurbani)", minLb: null, maxLb: null, pricePerLbCents: null }],
+      },
+      announcement: null,
+      contact: { phoneTel: "+14805550101", phoneDisplay: "(480) 555-0101", whatsappUrl: "https://wa.me/14805550100" },
+    })),
     ...overrides,
   };
 }
@@ -83,6 +104,8 @@ const ROUTES = [
   "/api/v1/locations/mesa/slots?date=2026-12-05",
   "/api/v1/catalog?locationId=mesa",
   "/api/v1/specials?locationId=mesa",
+  "/api/v1/locations/mesa/pickup-days",
+  "/api/v1/site",
 ];
 
 describe("service token", () => {
@@ -156,6 +179,53 @@ describe("GET /api/v1/locations/:id/slots", () => {
   it("returns 404 for a hidden location", async () => {
     const res = await app().request("/api/v1/locations/tempe/slots?date=2026-12-05", auth);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /api/v1/locations/:id/pickup-days", () => {
+  it("returns the location's days, available or not", async () => {
+    const services = fakeServices();
+    const res = await app(services).request("/api/v1/locations/mesa/pickup-days", auth);
+    expect(res.status).toBe(200);
+    const body = PickupDaysResponse.parse(await res.json());
+    expect(body.locationId).toBe("mesa");
+    expect(body.days.map((d) => d.available)).toEqual([true, false]);
+    expect(services.getPickupDays).toHaveBeenCalledWith("mesa");
+  });
+
+  it("returns 404 LOCATION_NOT_FOUND for a hidden location", async () => {
+    const res = await app().request("/api/v1/locations/tempe/pickup-days", auth);
+    expect(res.status).toBe(404);
+    expect(ErrorResponse.parse(await res.json()).error.code).toBe("LOCATION_NOT_FOUND");
+  });
+
+  it("rejects a malformed id with 400 before calling the service", async () => {
+    const services = fakeServices();
+    const res = await app(services).request("/api/v1/locations/Mesa%20Store/pickup-days", auth);
+    expect(res.status).toBe(400);
+    expect(services.getPickupDays).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/site", () => {
+  it("returns the seasonal sale, announcement and contact numbers", async () => {
+    const res = await app().request("/api/v1/site", auth);
+    expect(res.status).toBe(200);
+    const body = SiteResponse.parse(await res.json());
+    expect(body.seasonalSale?.navLabel).toBe("Qurbani");
+    expect(body.contact.whatsappUrl).toBe("https://wa.me/14805550100");
+  });
+
+  it("returns a null sale when it is switched off", async () => {
+    const services = fakeServices({
+      getSiteInfo: vi.fn(async () => ({
+        seasonalSale: null,
+        announcement: null,
+        contact: { phoneTel: null, phoneDisplay: null, whatsappUrl: null },
+      })),
+    });
+    const res = await app(services).request("/api/v1/site", auth);
+    expect(SiteResponse.parse(await res.json()).seasonalSale).toBeNull();
   });
 });
 

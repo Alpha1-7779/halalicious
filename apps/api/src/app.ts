@@ -6,6 +6,7 @@ import { requestId, type RequestIdVariables } from "hono/request-id";
 import { catalogRoutes } from "./routes/catalog";
 import { DOMAIN_ERROR_STATUS } from "./routes/http";
 import { locationRoutes } from "./routes/locations";
+import { siteRoutes } from "./routes/site";
 import { coreServices, type ApiServices } from "./routes/services";
 
 export interface AppOptions {
@@ -65,6 +66,7 @@ export function createApp(options: AppOptions = {}) {
 
   v1.route("/", locationRoutes(services));
   v1.route("/", catalogRoutes(services));
+  v1.route("/", siteRoutes(services));
 
   app.route("/api/v1", v1);
 

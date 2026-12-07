@@ -9,7 +9,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadSeedData } from "../seed/data";
-import { seedDatabase } from "../seed/seed";
+import { quantityRules } from "../seed/seed";
 import * as schema from "./schema";
 import { TEST_DATABASE_URL } from "./test-db";
 
@@ -66,7 +66,25 @@ describe.skipIf(!TEST_DATABASE_URL)("migration upgrades (Postgres)", () => {
 
   it("0002 applies on top of 0001 loaded with the seed data", async () => {
     const { pool, db } = await databaseAt(2);
-    await seedDatabase(db, loadSeedData());
+    // The seed always targets the latest schema (it writes tables from later migrations), so load only
+    // the seed's catalog rows, which are what 0002 validates, with the 0001 columns.
+    const { catalog } = loadSeedData();
+    const cats = await db
+      .insert(schema.categories)
+      .values(catalog.categories.map((c) => ({ slug: c.slug, name: c.name, sort: c.sort })))
+      .returning({ id: schema.categories.id, slug: schema.categories.slug });
+    const catId = new Map(cats.map((c) => [c.slug, c.id]));
+    await db.insert(schema.products).values(
+      catalog.products.map((p) => ({
+        plu: p.plu,
+        categoryId: catId.get(p.category)!,
+        name: p.name,
+        unit: p.unit,
+        priceCents: p.priceCents,
+        specialPriceCents: p.specialPriceCents,
+        ...quantityRules(p.unit),
+      })),
+    );
 
     await migrate(db, { migrationsFolder: MIGRATIONS });
 

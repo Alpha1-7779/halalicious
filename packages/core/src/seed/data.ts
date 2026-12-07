@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { Announcement, SeasonalSale } from "@halalicious/contracts";
 import { z } from "zod";
 import { LOCATION_KINDS, PRODUCT_UNITS, WEEKDAYS } from "../db/schema";
 
@@ -70,17 +71,27 @@ const LocationsFile = z.object({
     .min(1),
 });
 
+/** preorder.json: initial values for the owner settings `seasonal_sale` and `announcement`. */
+const SiteFile = z.object({
+  seasonalSale: SeasonalSale,
+  announcement: Announcement,
+});
+
 export type CatalogSeed = z.infer<typeof CatalogFile>;
 export type LocationsSeed = z.infer<typeof LocationsFile>;
+export type SiteSeed = z.infer<typeof SiteFile>;
 export interface SeedData {
   catalog: CatalogSeed;
   locations: LocationsSeed;
+  /** null = no site settings to seed. */
+  site: SiteSeed | null;
 }
 
 /** Validates raw seed objects and their cross-references. Throws with every problem found. */
-export function parseSeedData(raw: { catalog: unknown; locations: unknown }): SeedData {
+export function parseSeedData(raw: { catalog: unknown; locations: unknown; site?: unknown }): SeedData {
   const catalog = CatalogFile.parse(raw.catalog);
   const locations = LocationsFile.parse(raw.locations);
+  const site = raw.site === undefined ? null : SiteFile.parse(raw.site);
 
   const problems: string[] = [];
   const dupes = (values: (string | number)[]) => values.filter((v, i) => values.indexOf(v) !== i);
@@ -105,11 +116,11 @@ export function parseSeedData(raw: { catalog: unknown; locations: unknown }): Se
   }
 
   if (problems.length) throw new Error(`Invalid seed data:\n- ${problems.join("\n- ")}`);
-  return { catalog, locations };
+  return { catalog, locations, site };
 }
 
-/** Reads catalog.json and locations.json from `dir` (default packages/core/seed). */
+/** Reads catalog.json, locations.json and preorder.json from `dir` (default packages/core/seed). */
 export function loadSeedData(dir: string = DEFAULT_SEED_DIR): SeedData {
   const read = (file: string): unknown => JSON.parse(readFileSync(path.join(dir, file), "utf8"));
-  return parseSeedData({ catalog: read("catalog.json"), locations: read("locations.json") });
+  return parseSeedData({ catalog: read("catalog.json"), locations: read("locations.json"), site: read("preorder.json") });
 }

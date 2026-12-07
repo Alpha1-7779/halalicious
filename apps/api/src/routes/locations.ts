@@ -3,6 +3,7 @@ import {
   SlotsQuery,
   type ListLocationsResponse,
   type LocationDetail,
+  type PickupDaysResponse,
   type SlotsResponse,
 } from "@halalicious/contracts";
 import { Hono } from "hono";
@@ -18,6 +19,13 @@ export function locationRoutes(services: ApiServices) {
     const params = LocationParams.safeParse(c.req.param());
     if (!params.success) return validationError(c, params.error);
     return c.json<LocationDetail>(await services.getLocation(params.data.id));
+  });
+
+  r.get("/locations/:id/pickup-days", async (c) => {
+    const params = LocationParams.safeParse(c.req.param());
+    if (!params.success) return validationError(c, params.error);
+    const days = await services.getPickupDays(params.data.id);
+    return c.json<PickupDaysResponse>({ locationId: params.data.id, days });
   });
 
   r.get("/locations/:id/slots", async (c) => {
