@@ -38,6 +38,7 @@ All of these are rows in `settings`, validated by a Zod contract, editable in **
 |---|---|---|
 | `customer_cancel` | `call_only` · `pending_only` · `until_cutoff` | `call_only` |
 | `stock_default_scope` | `global` · `location` (scope pre-filled for new weekly stock rows; each row can differ) | `global` |
+| `stock_week_start` | `mon` … `sun` (first day of the weekly stock grid, Arizona time) | `mon` (confirm with owner) |
 | `stock_week_end` | `carry_over` · `reset` | `carry_over` |
 | `untracked_products` | `available` · `unavailable` (a product with no stock row this week) | `available` |
 | `cross_location_requests` | on · off ("Available on request" when another location has stock) | on |
@@ -154,7 +155,8 @@ New migrations only (never edit 0000–0003). All money in integer cents, weight
 | Table | Key columns |
 |---|---|
 | `customers` | id, name, phone (E.164, unique), email, user_id (null for guests), preferred_location_id, preferred_cuts jsonb, marketing_opt_in, blocked_at |
-| `orders` | id, number (human, sequence from 1001), public_token, customer_id, location_id + name/address snapshot, requested_slot_at, pickup_at, status, source (web, phone, whatsapp, walk_in, pos, api), payment_status (unpaid, paid_at_pickup, paid_online, refunded), payment_method, est_total_cents, customer_note, owner_note, idempotency_key (unique), created_by_staff_id, integration_id, external_ref (unique per integration), created_at, confirmed_at |
+| `order_number_counters` | year (PK), last_value — one row per year, locked and incremented in the create transaction |
+| `orders` | id, number (text, unique, `YY-NNNN`, e.g. `26-0001`), public_token, customer_id, location_id + name/address snapshot, requested_slot_at, pickup_at, status, source (web, phone, whatsapp, walk_in, pos, api), payment_status (unpaid, paid_at_pickup, paid_online, refunded), payment_method, est_total_cents, customer_note, owner_note, idempotency_key (unique), created_by_staff_id, integration_id, external_ref (unique per integration), created_at, confirmed_at |
 | `order_items` | id, order_id, product_id, name_snapshot, unit, qty numeric, unit_price_cents, options jsonb, line_est_cents (null for Ask for price), availability (ok, changed, unavailable), fulfilled_from_location_id, stock_override, stock_note, actual_weight_lb |
 | `order_events` | id, order_id, type, actor (customer, staff id, system, token), data jsonb, at |
 | `outbox` | id, event_type, channel (email, telegram), recipient, payload jsonb, status (pending, sent, failed), attempts, next_attempt_at, last_error, created_at, sent_at |
@@ -207,9 +209,11 @@ Settings (business rules, notifications, prices, seasonal sale, history), Report
 | order.expired | customer | email |
 | order.unconfirmed | owner | Telegram after `confirm_reminder_minutes` |
 | stock.low | owner | Telegram "Goat: 8 lb left this week" |
-| outbox.failed | developer | Telegram |
+| outbox.failed | developer | Telegram, separate chat (`TELEGRAM_DEV_CHAT_ID`) |
 
 ## Acceptance criteria
+- [ ] The first order of 2026 is `#26-0001`; two orders placed at the same moment get consecutive numbers; the
+      first order of 2027 is `#27-0001`.
 - [ ] A guest orders 1½ lb goat (curry cut) + 1 pack at Chandler Sat 10:30; the order is `pending`, the estimate
       uses database prices, 1.5 lb is held, and three outbox rows exist, all in one transaction.
 - [ ] A browser-sent price is ignored; a quantity of 1.25 lb → 400; a full or unpublished slot → 409 `SLOT_CLOSED`.
@@ -237,7 +241,14 @@ ends with its test cases in the tracker's `test-cases/` folder and a PR reviewed
 resize; already allowed to build in `pnpm-workspace.yaml`) · `@aws-sdk/client-s3` (R2 is S3-compatible) ·
 `zustand` (cart) · `@playwright/test` (end-to-end). Turnstile and Telegram use `fetch`, no package.
 
-## Open questions (defaults let work start)
-1. Order number start: 1001? (default 1001)
-2. Week start for stock: Monday (design doc) — confirm with the owner.
-3. Developer Telegram for `outbox.failed`: the same group or a separate chat? (default: same group, tagged)
+## Decisions (2026-12-07)
+1. **Order numbers** carry a year prefix and restart each year: `#26-0001`, `#26-0002`, … `#27-0001`. Allocated
+   inside the create transaction from a per-year counter, so numbers never repeat or skip under concurrent
+   orders. Shown to customers and in admin; `public_token` (not the number) unlocks the status page.
+2. **Stock week start** is a setting, `stock_week_start` (`mon` … `sun`), default `mon` (design doc), to be
+   confirmed with the owner at the walkthrough.
+3. **Developer alerts** (`outbox.failed`, worker errors) go to a separate Telegram chat set by
+   `TELEGRAM_DEV_CHAT_ID`, so the owner's order group stays clean. Unset = logged only.
+
+## Open questions
+1. Owner: which day does his stock week start? (default Monday until he says)
