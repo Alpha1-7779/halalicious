@@ -245,10 +245,18 @@ resize; already allowed to build in `pnpm-workspace.yaml`) · `@aws-sdk/client-s
 1. **Order numbers** carry a year prefix and restart each year: `#26-0001`, `#26-0002`, … `#27-0001`. Allocated
    inside the create transaction from a per-year counter, so numbers never repeat or skip under concurrent
    orders. Shown to customers and in admin; `public_token` (not the number) unlocks the status page.
+   - **Which year:** the **Arizona** calendar year when the order is created (UTC−7, no DST). An order placed at
+     11:30 PM on Dec 31 Arizona time is `26-…` even though it is already Jan 1 in UTC.
+   - **Capacity:** four digits are zero-padded (`0001`–`9999`); order 10 000 in a year simply becomes
+     `26-10000` (the format is `YY-` plus four or more digits), so numbers never run out or wrap.
 2. **Stock week start** is a setting, `stock_week_start` (`mon` … `sun`), default `mon` (design doc), to be
    confirmed with the owner at the walkthrough.
 3. **Developer alerts** (`outbox.failed`, worker errors) go to a separate Telegram chat set by
    `TELEGRAM_DEV_CHAT_ID`, so the owner's order group stays clean. Unset = logged only.
+   - **If the developer alert itself fails** (Telegram down, bad chat id), it is not queued or retried: the
+     worker writes one `error` log line (`dev alert failed`, with the original outbox id and event type, never
+     message content) and moves on. This keeps a broken alert channel from creating an alert loop; the log is
+     the record.
 
 ## Open questions
 1. Owner: which day does his stock week start? (default Monday until he says)
