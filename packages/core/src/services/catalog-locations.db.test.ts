@@ -237,6 +237,20 @@ describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", 
       });
     });
 
+    it("on a day the owner published, sample windows no longer count (TC-B3-15)", async () => {
+      await seeded(async (tx) => {
+        // Samples stay seeded (Sat Dec 5 10:00-16:00); the owner narrows that Saturday to 12:00-14:00.
+        await tx.insert(pickupWindows).values({ locationId: "chandler", date: "2026-12-05", startsAt: "12:00", endsAt: "14:00" });
+
+        const slots = await getLocationSlots("chandler", "2026-12-05", { db: tx, now: friday });
+        expect(slots.map((s) => s.label)).toEqual(["12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM"]);
+        const saturday = (await getPickupDays("chandler", { db: tx, now: friday })).find((d) => d.date === "2026-12-05");
+        expect(saturday?.windows).toEqual([{ from: "12:00", to: "14:00" }]);
+        // Days the owner did not touch keep their samples.
+        expect((await getLocationSlots("chandler", "2026-12-06", { db: tx, now: friday })).length).toBe(12);
+      });
+    });
+
     it("a closed date wins over a published window", async () => {
       await seeded(async (tx) => {
         await publishChandler(tx, [{ date: "2026-12-05", startsAt: "10:00", endsAt: "16:00" }]);

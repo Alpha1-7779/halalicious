@@ -42,7 +42,7 @@ export const LocationSummary = z.object({
   confirmed: z.boolean(),
   /**
    * Next published pickup (ADR-0002): the first open slot and the window it is in. null = nothing
-   * published in the booking window ("Pickup times coming soon").
+   * published in the booking window (the storefront then says "Pickup times: set in admin").
    */
   nextPickup: z
     .object({

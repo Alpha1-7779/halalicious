@@ -70,7 +70,7 @@ describe("nextPickup", () => {
     expect(nextPickup(settings, windows, ["2026-12-05"], saturdayMorning)?.date).toBe("2026-12-06");
   });
 
-  it("is null when nothing is published (\"Pickup times coming soon\")", () => {
+  it("is null when nothing is published (\"Pickup times: set in admin\")", () => {
     expect(nextPickup(settings, new Map(), [], saturdayMorning)).toBeNull();
     expect(nextPickup(null, windows, [], saturdayMorning)).toBeNull();
   });

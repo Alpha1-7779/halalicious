@@ -45,7 +45,7 @@ describe("PickupDay and nextPickup", () => {
     expect(PickupDay.safeParse({ date: "2026-12-06", label: "Sun, Dec 6", available: false, windows: [] }).success).toBe(true);
   });
 
-  it("requires nextPickup on a location summary (null = coming soon)", () => {
+  it("requires nextPickup on a location summary (null = nothing published)", () => {
     const summary = {
       id: "chandler", kind: "truck", name: "Chandler Truck", address: "1 Example St", city: "Chandler",
       state: "AZ", zip: "85249", mapUrl: null, whatsappUrl: null, confirmed: true,

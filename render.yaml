@@ -51,6 +51,11 @@ services:
         sync: false
       - key: TELEGRAM_CHAT_ID
         sync: false
+      # Storefront contact numbers, E.164 (+1 and 10 digits); test site: a test WhatsApp number
+      - key: BUSINESS_PHONE
+        sync: false
+      - key: BUSINESS_WHATSAPP
+        sync: false
       - key: TURNSTILE_SITE_KEY
         sync: false
       - key: TURNSTILE_SECRET_KEY

@@ -168,7 +168,11 @@ async function closedDatesFor(
 /** "10:00:00" (Postgres time) -> "10:00". */
 const hhmm = (time: string) => time.slice(0, 5);
 
-/** Published windows from today through today + `daysAhead` for the given locations, in one query. */
+/**
+ * Published windows from today through today + `daysAhead` for the given locations, in one query.
+ * On a date where the owner published any window, that date's seeded sample windows are ignored, so the
+ * owner's times replace the samples instead of widening them.
+ */
 async function windowsFor(
   db: DbOrTx,
   locationIds: string[],
@@ -179,7 +183,13 @@ async function windowsFor(
   if (!locationIds.length) return byLocation;
   const today = phoenixDate(now);
   const rows = await db
-    .select({ locationId: pickupWindows.locationId, date: pickupWindows.date, startsAt: pickupWindows.startsAt, endsAt: pickupWindows.endsAt })
+    .select({
+      locationId: pickupWindows.locationId,
+      date: pickupWindows.date,
+      startsAt: pickupWindows.startsAt,
+      endsAt: pickupWindows.endsAt,
+      sample: pickupWindows.sample,
+    })
     .from(pickupWindows)
     .where(
       and(
@@ -189,7 +199,9 @@ async function windowsFor(
       ),
     )
     .orderBy(asc(pickupWindows.date), asc(pickupWindows.startsAt));
+  const ownerDays = new Set(rows.filter((r) => !r.sample).map((r) => `${r.locationId}|${r.date}`));
   for (const r of rows) {
+    if (r.sample && ownerDays.has(`${r.locationId}|${r.date}`)) continue;
     const byDate = byLocation.get(r.locationId)!;
     const list = byDate.get(r.date) ?? [];
     list.push({ from: hhmm(r.startsAt), to: hhmm(r.endsAt) });
