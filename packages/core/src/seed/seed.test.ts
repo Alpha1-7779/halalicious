@@ -46,7 +46,8 @@ describe.skipIf(!TEST_DATABASE_URL)("seedDatabase (Postgres)", () => {
         locationProducts: 66 * 7,
         // Mesa Dec 5-12 (8) + 6 trucks x (Sat 5, Sun 6, Sat 12)
         pickupWindows: 8 + 6 * 3,
-        settings: 2,
+        // seasonal_sale + announcement + 16 owner-setting defaults (seed/settings.json)
+        settings: 18,
       });
       expect(first.productOptionGroups).toBeGreaterThan(0);
       expect(second).toEqual(first);

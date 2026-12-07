@@ -29,6 +29,13 @@
       "when": 1796616544331,
       "tag": "0003_pickup_windows",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796622438970,
+      "tag": "0004_orders_stock_staff_admin",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "source": "Defaults from docs/specs/step-3-4-ordering-and-admin.md (Settings). The seed inserts each key once; after that the owner changes them in Admin > Settings and re-seeding never overwrites them.",
+  "settings": {
+    "customer_cancel": "call_only",
+    "stock_default_scope": "global",
+    "stock_week_start": "mon",
+    "stock_week_end": "carry_over",
+    "untracked_products": "available",
+    "cross_location_requests": true,
+    "sell_through_pct": 90,
+    "low_stock_lb": 8,
+    "low_stock_count": 3,
+    "confirm_reminder_minutes": 60,
+    "show_estimates": true,
+    "orders_per_phone_per_day": 5,
+    "notify_emails": [],
+    "telegram_enabled": true,
+    "zelle_name": "",
+    "online_payments": false
+  }
+}
