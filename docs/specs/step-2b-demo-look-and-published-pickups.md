@@ -49,7 +49,7 @@ the ones the owner published for that location.
    `max_per_slot` exactly as Step 2 rule 5. A date with no window is **Not available**. No date beyond
    today + `days_ahead`.
 3. Weekly hours stop deciding availability. They are no longer shown as opening hours; a location tile shows
-   its **next published pickup** ("Sat, Dec 6 · 10:00 AM–4:00 PM") or "Pickup times coming soon".
+   its **next published pickup** ("Sat, Dec 6 · 10:00 AM–4:00 PM") or "Pickup times: set in admin" (rule 8).
 4. Copy must not promise WhatsApp messages: we do not send WhatsApp. Step 3 of "Order in three steps" says we
    confirm the order (by email/text, Step 3 messaging).
 5. **Seasonal sale** (Qurbani now, any large-scale sale later) is one setting, `seasonal_sale`, as in the demo's
@@ -71,6 +71,12 @@ the ones the owner published for that location.
    product's `min_qty` and moving by `step_qty` — ½ lb for `lb` items, 1 for `pc` and `pack`. No dropdowns.
 7. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
    (cart, checkout) is still not open — Add buttons stay disabled with "Ordering opens soon".
+8. **Values the owner sets in admin say so while empty**, on the test site and in production alike (decision
+   2026-12-07), instead of "coming soon":
+   - no pickup times published for a location → "Pickup times: set in admin";
+   - seasonal-sale item without weight or price → "Weight and price: set in admin";
+   - any other owner setting that is empty (announcement excepted: empty = hidden) → "<Field>: set in admin".
+   Keep the wording in one place in `apps/web` (e.g. `lib/placeholders.ts`) so it can change in one edit.
 
 ## Scope
 **In:**
@@ -136,7 +142,7 @@ None in Step 2b.
 - [ ] Every text/background pair in both schemes passes WCAG AA (body text 4.5:1, large text and UI 3:1).
 - [ ] Given the owner published Chandler Sat Dec 6 10:00–16:00, when a customer opens Chandler's store, then
       Dec 6 is selectable with 30-minute times and Sun Dec 7 shows "Not available".
-- [ ] Given no windows published for a location, its tile says "Pickup times coming soon" and its picker has no
+- [ ] Given no windows published for a location, its tile says "Pickup times: set in admin" and its picker has no
       available day.
 - [ ] Given a window today and now within the lead time of every slot, today shows no times (and is labelled
       "Not available today").
@@ -179,6 +185,7 @@ Numbering matches the project tracker (`PROJECT_PLAN.md`, Step 2b).
 6. WhatsApp number comes from the `BUSINESS_WHATSAPP` environment variable (a test number on the test site).
 7. Seasonal-sale items carry owner-entered expected weight ranges; final price at weigh-in.
 8. Quantities use a − / + stepper from `min_qty` by `step_qty` (½ lb for meat sold by the pound).
+9. Empty owner-set values read "… set in admin" everywhere (rule 8), not "coming soon".
 
 ## Open questions
 1. **Qurbani weight ranges:** the owner's real expected weights (and optional price per lb) for goat, lamb and
