@@ -3,13 +3,14 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db, DbOrTx } from "../db/client";
-import { locationClosedDates, locationProducts, locations, products } from "../db/schema";
+import { locationClosedDates, locationProducts, locations, pickupWindows, products, settings } from "../db/schema";
 import { openTestDb, TEST_DATABASE_URL, withRollback } from "../db/test-db";
 import { loadSeedData } from "../seed/data";
 import { seedDatabase } from "../seed/seed";
 import { getCatalog, getSpecials } from "./catalog";
 import { LocationNotFoundError } from "./errors";
-import { getLocation, getLocationSlots, listLocations } from "./locations";
+import { getLocation, getLocationSlots, getPickupDays, listLocations } from "./locations";
+import { getSiteInfo } from "./site";
 
 // Saturday 2026-12-05, 14:10 Phoenix (UTC−7).
 const now = new Date("2026-12-05T21:10:00Z");
@@ -29,7 +30,8 @@ describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", 
   /** Seeds inside a rolled-back transaction and hands the transaction to the test. */
   const seeded = (fn: (tx: DbOrTx) => Promise<void>) =>
     withRollback(db, async (tx) => {
-      await seedDatabase(tx, data);
+      // Sample windows start from the same day as the test clock.
+      await seedDatabase(tx, data, { at: now });
       await fn(tx);
     });
 
@@ -184,6 +186,108 @@ describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", 
     it("has no slots on a truck's closed weekday", async () => {
       await seeded(async (tx) => {
         expect(await getLocationSlots("chandler", "2026-12-07", { db: tx, now })).toEqual([]); // Monday
+      });
+    });
+  });
+
+  describe("owner-published pickup windows (ADR-0002)", () => {
+    /** Replace Chandler's sample windows with what the owner published. */
+    const publishChandler = async (tx: DbOrTx, rows: { date: string; startsAt: string; endsAt: string }[]) => {
+      await tx.delete(pickupWindows).where(eq(pickupWindows.locationId, "chandler"));
+      if (rows.length) await tx.insert(pickupWindows).values(rows.map((r) => ({ locationId: "chandler", ...r })));
+    };
+    // Friday 2026-12-04, 09:00 Arizona.
+    const friday = new Date("2026-12-04T16:00:00Z");
+
+    it("offers only the published day: Sat Dec 5 available with 30-minute slots, Sun Dec 6 not available", async () => {
+      await seeded(async (tx) => {
+        await publishChandler(tx, [{ date: "2026-12-05", startsAt: "10:00", endsAt: "16:00" }]);
+        const days = await getPickupDays("chandler", { db: tx, now: friday });
+        expect(days.find((d) => d.date === "2026-12-05")).toEqual({
+          date: "2026-12-05",
+          label: "Sat, Dec 5",
+          available: true,
+          windows: [{ from: "10:00", to: "16:00" }],
+        });
+        expect(days.find((d) => d.date === "2026-12-06")).toMatchObject({ available: false, windows: [] });
+
+        const slots = await getLocationSlots("chandler", "2026-12-05", { db: tx, now: friday });
+        expect(slots).toHaveLength(12);
+        expect(slots[0]).toEqual({ startsAt: "2026-12-05T17:00:00.000Z", label: "10:00 AM" });
+        expect(await getLocationSlots("chandler", "2026-12-06", { db: tx, now: friday })).toEqual([]);
+      });
+    });
+
+    it("reports the next published pickup in the location list, and null when nothing is published", async () => {
+      await seeded(async (tx) => {
+        await publishChandler(tx, [{ date: "2026-12-06", startsAt: "11:00", endsAt: "13:00" }]);
+        let chandler = (await listLocations({ db: tx, now: friday })).find((l) => l.id === "chandler");
+        expect(chandler?.nextPickup).toEqual({
+          date: "2026-12-06",
+          from: "11:00",
+          to: "13:00",
+          startsAt: "2026-12-06T18:00:00.000Z",
+          label: "11:00 AM",
+        });
+        expect(chandler?.nextOpenDay).toEqual({ date: "2026-12-06", from: "11:00", to: "13:00" });
+
+        await publishChandler(tx, []);
+        chandler = (await listLocations({ db: tx, now: friday })).find((l) => l.id === "chandler");
+        expect(chandler).toMatchObject({ nextPickup: null, nextOpenDay: null, todayHours: null });
+      });
+    });
+
+    it("a closed date wins over a published window", async () => {
+      await seeded(async (tx) => {
+        await publishChandler(tx, [{ date: "2026-12-05", startsAt: "10:00", endsAt: "16:00" }]);
+        await tx.insert(locationClosedDates).values({ locationId: "chandler", date: "2026-12-05", reason: null });
+        expect(await getLocationSlots("chandler", "2026-12-05", { db: tx, now: friday })).toEqual([]);
+        expect((await getPickupDays("chandler", { db: tx, now: friday }))[1]).toMatchObject({ available: false, windows: [] });
+      });
+    });
+
+    it("refuses pickup days for a hidden location", async () => {
+      await seeded(async (tx) => {
+        await tx.update(locations).set({ hidden: true }).where(eq(locations.id, "tempe"));
+        await expect(getPickupDays("tempe", { db: tx, now })).rejects.toBeInstanceOf(LocationNotFoundError);
+      });
+    });
+  });
+
+  describe("site info", () => {
+    const env = { BUSINESS_PHONE: "+14805550101", BUSINESS_WHATSAPP: "+14805550100" };
+
+    it("returns the seeded Qurbani sale, no announcement, and contacts from the environment", async () => {
+      await seeded(async (tx) => {
+        const site = await getSiteInfo({ db: tx, env });
+        expect(site.seasonalSale).toMatchObject({ navLabel: "Qurbani", name: "Qurbani pre-orders are open" });
+        expect(site.seasonalSale?.items).toHaveLength(3);
+        expect(site.announcement).toBeNull();
+        expect(site.contact).toEqual({
+          phoneTel: "+14805550101",
+          phoneDisplay: "(480) 555-0101",
+          whatsappUrl: "https://wa.me/14805550100",
+        });
+      });
+    });
+
+    it("hides the sale when the owner switches it off, and shows an announcement when set", async () => {
+      await seeded(async (tx) => {
+        const [sale] = await tx.select().from(settings).where(eq(settings.key, "seasonal_sale"));
+        await tx.update(settings).set({ value: { ...(sale!.value as object), on: false } }).where(eq(settings.key, "seasonal_sale"));
+        await tx.update(settings).set({ value: "Closed Friday for Eid" }).where(eq(settings.key, "announcement"));
+        const site = await getSiteInfo({ db: tx, env });
+        expect(site.seasonalSale).toBeNull();
+        expect(site.announcement).toBe("Closed Friday for Eid");
+      });
+    });
+
+    it("treats an invalid sale setting as off, and bad or missing numbers as not configured", async () => {
+      await seeded(async (tx) => {
+        await tx.update(settings).set({ value: { on: true, name: "" } }).where(eq(settings.key, "seasonal_sale"));
+        const site = await getSiteInfo({ db: tx, env: { BUSINESS_PHONE: "480-555-0101" } });
+        expect(site.seasonalSale).toBeNull();
+        expect(site.contact).toEqual({ phoneTel: null, phoneDisplay: null, whatsappUrl: null });
       });
     });
   });

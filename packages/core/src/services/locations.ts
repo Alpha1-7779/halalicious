@@ -1,4 +1,5 @@
-// Locations: visibility (spec rule 4), today's hours, next open day and pickup slots (rule 5).
+// Locations: visibility (spec rule 4) and pickup availability. Availability comes only from
+// owner-published pickup windows (ADR-0002); weekly hours are kept for display compatibility.
 
 import {
   addDays,
@@ -7,13 +8,21 @@ import {
   type IsoDate,
   type LocationDetail,
   type LocationSummary,
+  type PickupDay,
   type PickupSlot,
 } from "@halalicious/contracts";
 import { and, asc, eq, gte, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { getDb, type DbOrTx } from "../db/client";
-import { locationClosedDates, locationPickupRules, locations, WEEKDAYS, type WeeklyHours } from "../db/schema";
+import {
+  locationClosedDates,
+  locationPickupRules,
+  locations,
+  pickupWindows,
+  WEEKDAYS,
+  type WeeklyHours,
+} from "../db/schema";
 import { LocationNotFoundError } from "./errors";
-import { generateSlots, type PickupSlotRules } from "./slots";
+import { slotsForWindows, type SlotSettings, type TimeRange } from "./slots";
 
 export interface ServiceOptions {
   db?: DbOrTx;
@@ -28,43 +37,92 @@ const CLOSED_WEEK: WeeklyHours = Object.fromEntries(
   WEEKDAYS.map((d) => [d, { open: false, from: "00:00", to: "00:00" }]),
 ) as WeeklyHours;
 
-const weekdayOf = (date: IsoDate) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
+/** Published windows of one location, by Arizona date, each date's windows in start order. */
+export type WindowsByDate = ReadonlyMap<IsoDate, readonly TimeRange[]>;
 
 type LocationRow = typeof locations.$inferSelect;
 type RulesRow = typeof locationPickupRules.$inferSelect;
 
-/** Today's opening hours, or null when closed today (closed weekday, closed date or no rules). */
-export function todayHours(
-  rules: Pick<RulesRow, "weeklyHours"> | null,
+const dayLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+/** "2026-12-06" -> "Sun, Dec 6" (the date is already an Arizona calendar date). */
+const formatDay = (date: IsoDate) => dayLabel.format(new Date(`${date}T00:00:00Z`));
+
+/** Open slots on one date: published windows, minus closed dates, lead time and full slots. */
+function openSlots(
+  settings: SlotSettings,
+  windows: WindowsByDate,
   closedDates: readonly IsoDate[],
+  date: IsoDate,
   now: Date,
-): LocationSummary["todayHours"] {
-  const today = phoenixDate(now);
-  const hours = rules?.weeklyHours[weekdayOf(today)];
-  if (!hours?.open || closedDates.includes(today)) return null;
-  return { from: hours.from, to: hours.to };
+): PickupSlot[] {
+  // Booked counts arrive with orders in Step 3; until then no slot is full.
+  return slotsForWindows({ settings, windows: windows.get(date) ?? [], closedDates, date, now, bookedCounts: {} })
+    .filter((s) => !s.full)
+    .map(({ startsAt, label }) => ({ startsAt, label }));
 }
 
-/** First day from today through today + daysAhead that still has an open slot. */
-export function nextOpenDay(
-  rules: PickupSlotRules | null,
+/** The window on `date` that contains the slot starting at `startsAt`. */
+function windowOf(windows: readonly TimeRange[], date: IsoDate, startsAt: string): TimeRange | undefined {
+  const t = Date.parse(startsAt);
+  return windows.find((w) => Date.parse(`${date}T${w.from}:00-07:00`) <= t && t < Date.parse(`${date}T${w.to}:00-07:00`));
+}
+
+/** First open slot from today through today + daysAhead, with its window; null = nothing published. */
+export function nextPickup(
+  settings: SlotSettings | null,
+  windows: WindowsByDate,
   closedDates: readonly IsoDate[],
   now: Date,
-): LocationSummary["nextOpenDay"] {
-  if (!rules) return null;
+): LocationSummary["nextPickup"] {
+  if (!settings) return null;
   const today = phoenixDate(now);
-  for (let d = 0; d <= rules.daysAhead; d++) {
+  for (let d = 0; d <= settings.daysAhead; d++) {
     const date = addDays(today, d);
-    const slots = generateSlots({ rules, closedDates, date, now, bookedCounts: {} });
-    if (slots.some((s) => !s.full)) {
-      const hours = rules.weeklyHours[weekdayOf(date)];
-      return { date, from: hours.from, to: hours.to };
-    }
+    const [first] = openSlots(settings, windows, closedDates, date, now);
+    if (!first) continue;
+    const window = windowOf(windows.get(date) ?? [], date, first.startsAt);
+    if (window) return { date, from: window.from, to: window.to, startsAt: first.startsAt, label: first.label };
   }
   return null;
 }
 
-function toSummary(loc: LocationRow, rules: RulesRow | null, closed: readonly IsoDate[], now: Date): LocationSummary {
+/** Today's published hours (earliest start to latest end); null when nothing is published or closed today. */
+export function todayHours(windows: WindowsByDate, closedDates: readonly IsoDate[], now: Date): LocationSummary["todayHours"] {
+  const today = phoenixDate(now);
+  const list = windows.get(today) ?? [];
+  if (!list.length || closedDates.includes(today)) return null;
+  return { from: list[0]!.from, to: list.reduce((max, w) => (w.to > max ? w.to : max), list[0]!.to) };
+}
+
+/** Today through today + daysAhead for the "Pickup day" picker; unpublished days are "Not available". */
+export function pickupDays(
+  settings: SlotSettings | null,
+  windows: WindowsByDate,
+  closedDates: readonly IsoDate[],
+  now: Date,
+): PickupDay[] {
+  const today = phoenixDate(now);
+  const days = settings?.daysAhead ?? 0;
+  return Array.from({ length: days + 1 }, (_, d) => {
+    const date = addDays(today, d);
+    const closed = closedDates.includes(date);
+    return {
+      date,
+      label: formatDay(date),
+      available: !!settings && openSlots(settings, windows, closedDates, date, now).length > 0,
+      windows: closed ? [] : [...(windows.get(date) ?? [])],
+    };
+  });
+}
+
+function toSummary(
+  loc: LocationRow,
+  rules: RulesRow | null,
+  windows: WindowsByDate,
+  closed: readonly IsoDate[],
+  now: Date,
+): LocationSummary {
+  const next = nextPickup(rules, windows, closed, now);
   return {
     id: loc.id,
     kind: loc.kind,
@@ -76,8 +134,9 @@ function toSummary(loc: LocationRow, rules: RulesRow | null, closed: readonly Is
     mapUrl: loc.mapUrl,
     whatsappUrl: loc.whatsappUrl,
     confirmed: loc.confirmed,
-    todayHours: todayHours(rules, closed, now),
-    nextOpenDay: nextOpenDay(rules, closed, now),
+    nextPickup: next,
+    todayHours: todayHours(windows, closed, now),
+    nextOpenDay: next && { date: next.date, from: next.from, to: next.to },
   };
 }
 
@@ -106,6 +165,39 @@ async function closedDatesFor(
   return byLocation;
 }
 
+/** "10:00:00" (Postgres time) -> "10:00". */
+const hhmm = (time: string) => time.slice(0, 5);
+
+/** Published windows from today through today + `daysAhead` for the given locations, in one query. */
+async function windowsFor(
+  db: DbOrTx,
+  locationIds: string[],
+  now: Date,
+  daysAhead: number,
+): Promise<Map<string, Map<IsoDate, TimeRange[]>>> {
+  const byLocation = new Map<string, Map<IsoDate, TimeRange[]>>(locationIds.map((id) => [id, new Map()]));
+  if (!locationIds.length) return byLocation;
+  const today = phoenixDate(now);
+  const rows = await db
+    .select({ locationId: pickupWindows.locationId, date: pickupWindows.date, startsAt: pickupWindows.startsAt, endsAt: pickupWindows.endsAt })
+    .from(pickupWindows)
+    .where(
+      and(
+        inArray(pickupWindows.locationId, locationIds),
+        gte(pickupWindows.date, today),
+        lte(pickupWindows.date, addDays(today, daysAhead)),
+      ),
+    )
+    .orderBy(asc(pickupWindows.date), asc(pickupWindows.startsAt));
+  for (const r of rows) {
+    const byDate = byLocation.get(r.locationId)!;
+    const list = byDate.get(r.date) ?? [];
+    list.push({ from: hhmm(r.startsAt), to: hhmm(r.endsAt) });
+    byDate.set(r.date, list);
+  }
+  return byLocation;
+}
+
 async function selectLocations(db: DbOrTx, where: SQL) {
   return db
     .select({ location: locations, rules: locationPickupRules })
@@ -122,46 +214,59 @@ export async function requireVisibleLocation(locationId: string, { db = getDb() 
   return row;
 }
 
-/** Visible locations in sort order, with today's hours and next open day. */
+/** A visible location with its pickup windows and closed dates over its booking window. */
+async function loadAvailability(locationId: string, db: DbOrTx, now: Date) {
+  const { location, rules } = await requireVisibleLocation(locationId, { db });
+  const daysAhead = rules?.daysAhead ?? 0;
+  const [closed, windows] = await Promise.all([
+    closedDatesFor(db, [location.id], now, daysAhead),
+    windowsFor(db, [location.id], now, daysAhead),
+  ]);
+  return { location, rules, closed: closed.get(location.id) ?? [], windows: windows.get(location.id) ?? new Map() };
+}
+
+/** Visible locations in sort order, each with its next published pickup. Three queries in total. */
 export async function listLocations({ db = getDb(), now = new Date() }: ServiceOptions = {}): Promise<LocationSummary[]> {
   const rows = await selectLocations(db, visibleLocation);
+  const ids = rows.map((r) => r.location.id);
   const maxDaysAhead = Math.max(0, ...rows.map((r) => r.rules?.daysAhead ?? 0));
-  const closed = await closedDatesFor(db, rows.map((r) => r.location.id), now, maxDaysAhead);
+  const [closed, windows] = await Promise.all([
+    closedDatesFor(db, ids, now, maxDaysAhead),
+    windowsFor(db, ids, now, maxDaysAhead),
+  ]);
   return rows.map(({ location, rules }) =>
-    toSummary(location, rules, (closed.get(location.id) ?? []).map((c) => c.date), now),
+    toSummary(location, rules, windows.get(location.id)!, (closed.get(location.id) ?? []).map((c) => c.date), now),
   );
 }
 
-/** One visible location with weekly hours and closed dates in its booking window. */
+/** One visible location with its closed dates in the booking window. */
 export async function getLocation(locationId: string, opts: ServiceOptions = {}): Promise<LocationDetail> {
   const { db = getDb(), now = new Date() } = opts;
-  const { location, rules } = await requireVisibleLocation(locationId, { db });
-  const daysAhead = rules?.daysAhead ?? 0;
-  const closed = (await closedDatesFor(db, [location.id], now, daysAhead)).get(location.id) ?? [];
+  const { location, rules, closed, windows } = await loadAvailability(locationId, db, now);
   return {
-    ...toSummary(location, rules, closed.map((c) => c.date), now),
+    ...toSummary(location, rules, windows, closed.map((c) => c.date), now),
     weeklyHours: rules?.weeklyHours ?? CLOSED_WEEK,
     slotMinutes: rules?.slotMinutes ?? 30,
-    daysAhead,
+    daysAhead: rules?.daysAhead ?? 0,
     closedDates: closed,
   };
 }
 
-/** Open pickup slots for one Phoenix calendar day. Empty when closed or outside the window. */
+/** Today through today + daysAhead, each day available or "Not available", with its published windows. */
+export async function getPickupDays(locationId: string, opts: ServiceOptions = {}): Promise<PickupDay[]> {
+  const { db = getDb(), now = new Date() } = opts;
+  const { rules, closed, windows } = await loadAvailability(locationId, db, now);
+  return pickupDays(rules, windows, closed.map((c) => c.date), now);
+}
+
+/** Open pickup slots for one Phoenix calendar day. Empty when unpublished, closed or outside the window. */
 export async function getLocationSlots(
   locationId: string,
   date: IsoDate,
   opts: ServiceOptions = {},
 ): Promise<PickupSlot[]> {
   const { db = getDb(), now = new Date() } = opts;
-  const { location, rules } = await requireVisibleLocation(locationId, { db });
+  const { rules, closed, windows } = await loadAvailability(locationId, db, now);
   if (!rules) return [];
-  const closed = await db
-    .select({ date: locationClosedDates.date })
-    .from(locationClosedDates)
-    .where(and(eq(locationClosedDates.locationId, location.id), eq(locationClosedDates.date, date)));
-  // Booked counts arrive with orders in Step 3; until then no slot is full.
-  return generateSlots({ rules, closedDates: closed.map((c) => c.date), date, now, bookedCounts: {} })
-    .filter((s) => !s.full)
-    .map(({ startsAt, label }) => ({ startsAt, label }));
+  return openSlots(rules, windows, closed.map((c) => c.date), date, now);
 }

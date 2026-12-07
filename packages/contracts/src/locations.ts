@@ -40,9 +40,27 @@ export const LocationSummary = z.object({
   whatsappUrl: z.string().nullable(),
   /** false = sample address still to be confirmed by the owner. */
   confirmed: z.boolean(),
-  /** Today's hours in Arizona time; null = closed today. */
+  /**
+   * Next published pickup (ADR-0002): the first open slot and the window it is in. null = nothing
+   * published in the booking window ("Pickup times coming soon").
+   */
+  nextPickup: z
+    .object({
+      date: IsoDate,
+      /** The window's hours, Arizona time. */
+      from: HhMm,
+      to: HhMm,
+      /** First open slot, UTC ISO instant, and its Arizona label ("10:30 AM"). */
+      startsAt: z.iso.datetime(),
+      label: z.string(),
+    })
+    .nullable(),
+  /**
+   * @deprecated Use `nextPickup`. Today's published hours (earliest start to latest end); null = nothing
+   * published today. Removed once the storefront pages switch (Step 2b B5/B6).
+   */
   todayHours: z.object({ from: HhMm, to: HhMm }).nullable(),
-  /** First day (today included) that still has an open pickup slot; null = none in the window. */
+  /** @deprecated Use `nextPickup` (same date and hours, plus the first slot). */
   nextOpenDay: z.object({ date: IsoDate, from: HhMm, to: HhMm }).nullable(),
 });
 export type LocationSummary = z.infer<typeof LocationSummary>;
@@ -51,6 +69,7 @@ export const ClosedDate = z.object({ date: IsoDate, reason: z.string().nullable(
 export type ClosedDate = z.infer<typeof ClosedDate>;
 
 export const LocationDetail = LocationSummary.extend({
+  /** @deprecated Weekly hours no longer decide availability (ADR-0002); use `/pickup-days`. */
   weeklyHours: WeeklyHours,
   slotMinutes: z.number().int(),
   daysAhead: z.number().int(),
@@ -76,7 +95,26 @@ export const PickupSlot = z.object({
 });
 export type PickupSlot = z.infer<typeof PickupSlot>;
 
-/** Open slots only: full slots are left out. Empty for closed or out-of-window days. */
+/** One day in a location's booking window, for the "Pickup day" picker. */
+export const PickupDay = z.object({
+  date: IsoDate,
+  /** Arizona label, e.g. "Sat, Dec 6". */
+  label: z.string(),
+  /** false = "Not available": nothing published, closed, or every slot already past the lead time / full. */
+  available: z.boolean(),
+  /** Published windows on that day (empty when nothing is published or the day is closed). */
+  windows: z.array(z.object({ from: HhMm, to: HhMm })),
+});
+export type PickupDay = z.infer<typeof PickupDay>;
+
+/** Today through today + daysAhead, in order, available or not. */
+export const PickupDaysResponse = z.object({
+  locationId: LocationId,
+  days: z.array(PickupDay),
+});
+export type PickupDaysResponse = z.infer<typeof PickupDaysResponse>;
+
+/** Open slots only: full slots are left out. Empty for closed, unpublished or out-of-window days. */
 export const SlotsResponse = z.object({
   locationId: LocationId,
   date: IsoDate,
