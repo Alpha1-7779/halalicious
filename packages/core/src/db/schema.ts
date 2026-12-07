@@ -96,6 +96,8 @@ export const products = pgTable(
       sql`${t.specialStartsAt} IS NULL OR ${t.specialEndsAt} IS NULL OR ${t.specialEndsAt} > ${t.specialStartsAt}`,
     ),
     check("products_qty_positive", sql`${t.minQty} > 0 AND ${t.stepQty} > 0`),
+    // Postgres numeric accepts NaN and sorts it above every number, so `> 0` alone lets it through.
+    check("products_qty_not_nan", sql`${t.minQty} <> 'NaN' AND ${t.stepQty} <> 'NaN'`),
     // Spec rule 6: only `lb` sells in fractions; `pc` and `pack` use whole numbers.
     check(
       "products_whole_units",
@@ -422,7 +424,8 @@ export const orderItems = pgTable(
     ...timestamps,
   },
   (t) => [
-    check("order_items_qty_positive", sql`${t.qty} > 0`),
+    check("order_items_qty_positive", sql`${t.qty} > 0 AND ${t.qty} <> 'NaN'`),
+    check("order_items_actual_weight_positive", sql`${t.actualWeightLb} IS NULL OR (${t.actualWeightLb} > 0 AND ${t.actualWeightLb} <> 'NaN')`),
     check("order_items_prices_nonneg", sql`(${t.unitPriceCents} IS NULL OR ${t.unitPriceCents} >= 0) AND (${t.lineEstCents} IS NULL OR ${t.lineEstCents} >= 0)`),
     check("order_items_estimate_needs_price", sql`${t.lineEstCents} IS NULL OR ${t.unitPriceCents} IS NOT NULL`),
     index("order_items_order_id_idx").on(t.orderId),
@@ -533,12 +536,14 @@ export const stockEntries = pgTable(
   },
   (t) => [
     check("stock_entries_scope_location", sql`(${t.scope} = 'location') = (${t.locationId} IS NOT NULL)`),
-    check("stock_entries_count_nonneg", sql`${t.count} >= 0`),
-    check("stock_entries_weight_positive", sql`${t.weightPerCountLb} IS NULL OR ${t.weightPerCountLb} > 0`),
+    check("stock_entries_count_nonneg", sql`${t.count} >= 0 AND ${t.count} <> 'NaN'`),
+    check("stock_entries_weight_positive", sql`${t.weightPerCountLb} IS NULL OR (${t.weightPerCountLb} > 0 AND ${t.weightPerCountLb} <> 'NaN')`),
     check("stock_entries_cost_nonneg", sql`${t.costPerLbCents} IS NULL OR ${t.costPerLbCents} >= 0`),
     // One global pool and at most one pool per location, per product per week.
     unique("stock_entries_product_week_location").on(t.productId, t.weekStart, t.locationId).nullsNotDistinct(),
     index("stock_entries_week_idx").on(t.weekStart),
+    // The unique key leads with product_id; deleting or checking a location needs its own index.
+    index("stock_entries_location_id_idx").on(t.locationId),
   ],
 );
 
@@ -557,7 +562,11 @@ export const stockMovements = pgTable(
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("stock_movements_entry_id_idx").on(t.entryId), index("stock_movements_order_item_id_idx").on(t.orderItemId)],
+  (t) => [
+    check("stock_movements_qty_not_nan", sql`${t.qty} <> 'NaN'`),
+    index("stock_movements_entry_id_idx").on(t.entryId),
+    index("stock_movements_order_item_id_idx").on(t.orderItemId),
+  ],
 );
 
 // ---------- per-location prices (Settings > Prices) ----------

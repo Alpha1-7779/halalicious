@@ -125,7 +125,8 @@ CREATE TABLE "order_items" (
 	"sort" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "order_items_qty_positive" CHECK ("order_items"."qty" > 0),
+	CONSTRAINT "order_items_qty_positive" CHECK ("order_items"."qty" > 0 AND "order_items"."qty" <> 'NaN'),
+	CONSTRAINT "order_items_actual_weight_positive" CHECK ("order_items"."actual_weight_lb" IS NULL OR ("order_items"."actual_weight_lb" > 0 AND "order_items"."actual_weight_lb" <> 'NaN')),
 	CONSTRAINT "order_items_prices_nonneg" CHECK (("order_items"."unit_price_cents" IS NULL OR "order_items"."unit_price_cents" >= 0) AND ("order_items"."line_est_cents" IS NULL OR "order_items"."line_est_cents" >= 0)),
 	CONSTRAINT "order_items_estimate_needs_price" CHECK ("order_items"."line_est_cents" IS NULL OR "order_items"."unit_price_cents" IS NOT NULL)
 );
@@ -245,8 +246,8 @@ CREATE TABLE "stock_entries" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "stock_entries_product_week_location" UNIQUE NULLS NOT DISTINCT("product_id","week_start","location_id"),
 	CONSTRAINT "stock_entries_scope_location" CHECK (("stock_entries"."scope" = 'location') = ("stock_entries"."location_id" IS NOT NULL)),
-	CONSTRAINT "stock_entries_count_nonneg" CHECK ("stock_entries"."count" >= 0),
-	CONSTRAINT "stock_entries_weight_positive" CHECK ("stock_entries"."weight_per_count_lb" IS NULL OR "stock_entries"."weight_per_count_lb" > 0),
+	CONSTRAINT "stock_entries_count_nonneg" CHECK ("stock_entries"."count" >= 0 AND "stock_entries"."count" <> 'NaN'),
+	CONSTRAINT "stock_entries_weight_positive" CHECK ("stock_entries"."weight_per_count_lb" IS NULL OR ("stock_entries"."weight_per_count_lb" > 0 AND "stock_entries"."weight_per_count_lb" <> 'NaN')),
 	CONSTRAINT "stock_entries_cost_nonneg" CHECK ("stock_entries"."cost_per_lb_cents" IS NULL OR "stock_entries"."cost_per_lb_cents" >= 0)
 );
 --> statement-breakpoint
@@ -258,7 +259,8 @@ CREATE TABLE "stock_movements" (
 	"reason" "stock_reason" NOT NULL,
 	"staff_id" uuid,
 	"note" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "stock_movements_qty_not_nan" CHECK ("stock_movements"."qty" <> 'NaN')
 );
 --> statement-breakpoint
 ALTER TABLE "action_tokens" ADD CONSTRAINT "action_tokens_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -305,5 +307,7 @@ CREATE INDEX "payments_order_id_idx" ON "payments" USING btree ("order_id");--> 
 CREATE INDEX "settings_history_key_changed_idx" ON "settings_history" USING btree ("key","changed_at");--> statement-breakpoint
 CREATE INDEX "staff_locations_location_id_idx" ON "staff_locations" USING btree ("location_id");--> statement-breakpoint
 CREATE INDEX "stock_entries_week_idx" ON "stock_entries" USING btree ("week_start");--> statement-breakpoint
+CREATE INDEX "stock_entries_location_id_idx" ON "stock_entries" USING btree ("location_id");--> statement-breakpoint
 CREATE INDEX "stock_movements_entry_id_idx" ON "stock_movements" USING btree ("entry_id");--> statement-breakpoint
-CREATE INDEX "stock_movements_order_item_id_idx" ON "stock_movements" USING btree ("order_item_id");
+CREATE INDEX "stock_movements_order_item_id_idx" ON "stock_movements" USING btree ("order_item_id");--> statement-breakpoint
+ALTER TABLE "products" ADD CONSTRAINT "products_qty_not_nan" CHECK ("products"."min_qty" <> 'NaN' AND "products"."step_qty" <> 'NaN');

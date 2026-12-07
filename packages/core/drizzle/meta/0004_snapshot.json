@@ -1,5 +1,5 @@
 {
-  "id": "bab4da99-d69d-42e6-82b9-1fc248976db0",
+  "id": "a4a7170e-bf1e-4c02-bd29-57d278636c28",
   "prevId": "f01da9b6-033e-44c6-af88-87dce272b94a",
   "version": "7",
   "dialect": "postgresql",
@@ -1463,7 +1463,11 @@
       "checkConstraints": {
         "order_items_qty_positive": {
           "name": "order_items_qty_positive",
-          "value": "\"order_items\".\"qty\" > 0"
+          "value": "\"order_items\".\"qty\" > 0 AND \"order_items\".\"qty\" <> 'NaN'"
+        },
+        "order_items_actual_weight_positive": {
+          "name": "order_items_actual_weight_positive",
+          "value": "\"order_items\".\"actual_weight_lb\" IS NULL OR (\"order_items\".\"actual_weight_lb\" > 0 AND \"order_items\".\"actual_weight_lb\" <> 'NaN')"
         },
         "order_items_prices_nonneg": {
           "name": "order_items_prices_nonneg",
@@ -2485,6 +2489,10 @@
           "name": "products_qty_positive",
           "value": "\"products\".\"min_qty\" > 0 AND \"products\".\"step_qty\" > 0"
         },
+        "products_qty_not_nan": {
+          "name": "products_qty_not_nan",
+          "value": "\"products\".\"min_qty\" <> 'NaN' AND \"products\".\"step_qty\" <> 'NaN'"
+        },
         "products_whole_units": {
           "name": "products_whole_units",
           "value": "\"products\".\"unit\" = 'lb' OR (\"products\".\"min_qty\" = trunc(\"products\".\"min_qty\") AND \"products\".\"step_qty\" = trunc(\"products\".\"step_qty\"))"
@@ -2863,6 +2871,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "stock_entries_location_id_idx": {
+          "name": "stock_entries_location_id_idx",
+          "columns": [
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2926,11 +2949,11 @@
         },
         "stock_entries_count_nonneg": {
           "name": "stock_entries_count_nonneg",
-          "value": "\"stock_entries\".\"count\" >= 0"
+          "value": "\"stock_entries\".\"count\" >= 0 AND \"stock_entries\".\"count\" <> 'NaN'"
         },
         "stock_entries_weight_positive": {
           "name": "stock_entries_weight_positive",
-          "value": "\"stock_entries\".\"weight_per_count_lb\" IS NULL OR \"stock_entries\".\"weight_per_count_lb\" > 0"
+          "value": "\"stock_entries\".\"weight_per_count_lb\" IS NULL OR (\"stock_entries\".\"weight_per_count_lb\" > 0 AND \"stock_entries\".\"weight_per_count_lb\" <> 'NaN')"
         },
         "stock_entries_cost_nonneg": {
           "name": "stock_entries_cost_nonneg",
@@ -3071,7 +3094,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "stock_movements_qty_not_nan": {
+          "name": "stock_movements_qty_not_nan",
+          "value": "\"stock_movements\".\"qty\" <> 'NaN'"
+        }
+      },
       "isRLSEnabled": false
     }
   },
