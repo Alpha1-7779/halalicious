@@ -6,7 +6,7 @@ import { ORDER_PHONE_TEL } from "@/lib/storefront-contact";
 export default function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-brand-green focus:px-4 focus:text-brand-cream">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-demo-ox focus:px-4 focus:text-demo-on-ox">
         Skip to content
       </a>
       <Header locationsHref="/locations" />

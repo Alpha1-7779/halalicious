@@ -27,7 +27,7 @@ async function ShopContent({ locations, selected, remember }: {
     <main id="main-content" className="mx-auto w-full max-w-6xl px-4 pb-14 pt-8 sm:px-8">
       {remember && <RememberLocation cookieName={LOCATION_COOKIE} locationId={selected.id} />}
       <h1>Shop {selected.name}</h1>
-      <p className="mt-3 text-lg text-brand-ink"><PickupTime pickup={pickup} /></p>
+      <p className="mt-3 text-lg text-demo-mute"><PickupTime pickup={pickup} /></p>
       <Link href={`/locations#location-${selected.id}`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">Address and hours</Link>
       <nav aria-label="Shop by pickup location" className="mt-3">
         <ul className="flex flex-wrap gap-2">
@@ -47,11 +47,11 @@ async function ShopContent({ locations, selected, remember }: {
       {categories.length > 0 ? (
         <>
           <p id="ordering-status" className="sr-only">Ordering opens soon</p>
-          <nav aria-label="Product categories" className="sticky top-0 z-10 mt-5 border-y border-brand-green/20 bg-brand-cream">
-            <ul className="flex gap-2 overflow-x-auto px-1 py-2">
+          <nav aria-label="Product categories" className="sticky top-0 z-10 mt-5 border-y border-demo-line bg-demo-bg">
+            <ul className="flex gap-2 overflow-x-auto px-2 py-2">
               {categories.map((category) => (
                 <li key={category.id} className="shrink-0">
-                  <a href={`#category-${category.id}`} className="inline-flex min-h-11 items-center rounded-full border border-brand-green/25 bg-white px-4 font-bold hover:border-brand-green hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                  <a href={`#category-${category.id}`} className="inline-flex min-h-11 items-center rounded-full border border-demo-mute bg-demo-card px-4 font-bold hover:underline focus-visible:-outline-offset-4 focus-visible:outline-demo-inset-focus focus-visible:shadow-none">
                     {category.name}
                   </a>
                 </li>
