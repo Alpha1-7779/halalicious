@@ -11,7 +11,7 @@ import {
   type PickupDay,
   type PickupSlot,
 } from "@halalicious/contracts";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lt, lte, type SQL } from "drizzle-orm";
 import { getDb, type DbOrTx } from "../db/client";
 import {
   categories,
@@ -19,13 +19,14 @@ import {
   locationPickupRules,
   locationProducts,
   locations,
+  orders,
   pickupWindows,
   products,
   WEEKDAYS,
   type WeeklyHours,
 } from "../db/schema";
 import { isSpecialActive } from "./catalog-pricing";
-import { LocationNotFoundError } from "./errors";
+import { LocationNotFoundError, SlotClosedError } from "./errors";
 import { slotsForWindows, type SlotSettings, type TimeRange } from "./slots";
 
 export interface ServiceOptions {
@@ -51,6 +52,12 @@ const dayLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "s
 /** "2026-12-06" -> "Sun, Dec 6" (the date is already an Arizona calendar date). */
 const formatDay = (date: IsoDate) => dayLabel.format(new Date(`${date}T00:00:00Z`));
 
+/** Orders per slot start (UTC ISO), counting only orders that take a place (Rule 7). */
+export type BookedCounts = Readonly<Record<string, number>>;
+
+/** Statuses that take a place in a slot for `max_per_slot` (Rule 7). */
+const SLOT_TAKING_STATUSES = ["pending", "confirmed", "ready"] as const;
+
 /** Open slots on one date: published windows, minus closed dates, lead time and full slots. */
 function openSlots(
   settings: SlotSettings,
@@ -58,9 +65,9 @@ function openSlots(
   closedDates: readonly IsoDate[],
   date: IsoDate,
   now: Date,
+  bookedCounts: BookedCounts = {},
 ): PickupSlot[] {
-  // Booked counts arrive with orders in Step 3; until then no slot is full.
-  return slotsForWindows({ settings, windows: windows.get(date) ?? [], closedDates, date, now, bookedCounts: {} })
+  return slotsForWindows({ settings, windows: windows.get(date) ?? [], closedDates, date, now, bookedCounts })
     .filter((s) => !s.full)
     .map(({ startsAt, label }) => ({ startsAt, label }));
 }
@@ -77,12 +84,13 @@ export function nextPickup(
   windows: WindowsByDate,
   closedDates: readonly IsoDate[],
   now: Date,
+  bookedCounts: BookedCounts = {},
 ): LocationSummary["nextPickup"] {
   if (!settings) return null;
   const today = phoenixDate(now);
   for (let d = 0; d <= settings.daysAhead; d++) {
     const date = addDays(today, d);
-    const [first] = openSlots(settings, windows, closedDates, date, now);
+    const [first] = openSlots(settings, windows, closedDates, date, now, bookedCounts);
     if (!first) continue;
     const window = windowOf(windows.get(date) ?? [], date, first.startsAt);
     if (window) return { date, from: window.from, to: window.to, startsAt: first.startsAt, label: first.label };
@@ -104,6 +112,7 @@ export function pickupDays(
   windows: WindowsByDate,
   closedDates: readonly IsoDate[],
   now: Date,
+  bookedCounts: BookedCounts = {},
 ): PickupDay[] {
   const today = phoenixDate(now);
   const days = settings?.daysAhead ?? 0;
@@ -113,7 +122,7 @@ export function pickupDays(
     return {
       date,
       label: formatDay(date),
-      available: !!settings && openSlots(settings, windows, closedDates, date, now).length > 0,
+      available: !!settings && openSlots(settings, windows, closedDates, date, now, bookedCounts).length > 0,
       windows: closed ? [] : [...(windows.get(date) ?? [])],
     };
   });
@@ -126,8 +135,9 @@ function toSummary(
   closed: readonly IsoDate[],
   now: Date,
   hasSpecials: boolean,
+  bookedCounts: BookedCounts = {},
 ): LocationSummary {
-  const next = nextPickup(rules, windows, closed, now);
+  const next = nextPickup(rules, windows, closed, now, bookedCounts);
   return {
     id: loc.id,
     kind: loc.kind,
@@ -185,9 +195,19 @@ async function windowsFor(
   now: Date,
   daysAhead: number,
 ): Promise<Map<string, Map<IsoDate, TimeRange[]>>> {
+  const today = phoenixDate(now);
+  return windowsBetween(db, locationIds, today, addDays(today, daysAhead));
+}
+
+/** Published windows on `from` … `to` (Arizona dates), owner rows replacing that date's samples. */
+async function windowsBetween(
+  db: DbOrTx,
+  locationIds: string[],
+  from: IsoDate,
+  to: IsoDate,
+): Promise<Map<string, Map<IsoDate, TimeRange[]>>> {
   const byLocation = new Map<string, Map<IsoDate, TimeRange[]>>(locationIds.map((id) => [id, new Map()]));
   if (!locationIds.length) return byLocation;
-  const today = phoenixDate(now);
   const rows = await db
     .select({
       locationId: pickupWindows.locationId,
@@ -200,8 +220,8 @@ async function windowsFor(
     .where(
       and(
         inArray(pickupWindows.locationId, locationIds),
-        gte(pickupWindows.date, today),
-        lte(pickupWindows.date, addDays(today, daysAhead)),
+        gte(pickupWindows.date, from),
+        lte(pickupWindows.date, to),
       ),
     )
     .orderBy(asc(pickupWindows.date), asc(pickupWindows.startsAt));
@@ -232,15 +252,54 @@ export async function requireVisibleLocation(locationId: string, { db = getDb() 
   return row;
 }
 
-/** A visible location with its pickup windows and closed dates over its booking window. */
+/**
+ * Orders per slot from today through today + `daysAhead`, for locations that limit orders per slot
+ * (`max_per_slot` > 0). Other locations get no entry: their slots are never full.
+ */
+async function bookedCountsFor(
+  db: DbOrTx,
+  limited: string[],
+  now: Date,
+  daysAhead: number,
+): Promise<Map<string, Record<string, number>>> {
+  const byLocation = new Map<string, Record<string, number>>(limited.map((id) => [id, {}]));
+  if (!limited.length) return byLocation;
+  const today = phoenixDate(now);
+  const rows = await db
+    .select({ locationId: orders.locationId, slot: orders.requestedSlotAt, n: count() })
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.locationId, limited),
+        inArray(orders.status, [...SLOT_TAKING_STATUSES]),
+        gte(orders.requestedSlotAt, new Date(`${today}T00:00:00-07:00`)),
+        lt(orders.requestedSlotAt, new Date(`${addDays(today, daysAhead + 1)}T00:00:00-07:00`)),
+      ),
+    )
+    .groupBy(orders.locationId, orders.requestedSlotAt);
+  for (const r of rows) {
+    if (r.slot) byLocation.get(r.locationId)![r.slot.toISOString()] = r.n;
+  }
+  return byLocation;
+}
+
+const limitsSlots = (rules: RulesRow | null): rules is RulesRow => !!rules && rules.maxPerSlot > 0;
+
+/** A visible location with its pickup windows, closed dates and booked slots over its booking window. */
 async function loadAvailability(locationId: string, db: DbOrTx, now: Date) {
   const { location, rules } = await requireVisibleLocation(locationId, { db });
   const daysAhead = rules?.daysAhead ?? 0;
-  const [closed, windows] = await Promise.all([
-    closedDatesFor(db, [location.id], now, daysAhead),
-    windowsFor(db, [location.id], now, daysAhead),
-  ]);
-  return { location, rules, closed: closed.get(location.id) ?? [], windows: windows.get(location.id) ?? new Map() };
+  // One query at a time: this also runs inside the order transaction, which has a single connection.
+  const closed = await closedDatesFor(db, [location.id], now, daysAhead);
+  const windows = await windowsFor(db, [location.id], now, daysAhead);
+  const booked = await bookedCountsFor(db, limitsSlots(rules) ? [location.id] : [], now, daysAhead);
+  return {
+    location,
+    rules,
+    closed: closed.get(location.id) ?? [],
+    windows: windows.get(location.id) ?? new Map(),
+    booked: booked.get(location.id) ?? {},
+  };
 }
 
 /** Locations with an active menu special, looked up together without loading their catalogs. */
@@ -272,10 +331,12 @@ export async function listLocations({ db = getDb(), now = new Date() }: ServiceO
   const rows = await selectLocations(db, visibleLocation);
   const ids = rows.map((r) => r.location.id);
   const maxDaysAhead = Math.max(0, ...rows.map((r) => r.rules?.daysAhead ?? 0));
-  const [closed, windows, specials] = await Promise.all([
+  const limited = rows.filter((r) => limitsSlots(r.rules)).map((r) => r.location.id);
+  const [closed, windows, specials, booked] = await Promise.all([
     closedDatesFor(db, ids, now, maxDaysAhead),
     windowsFor(db, ids, now, maxDaysAhead),
     locationsWithSpecials(db, ids, now),
+    bookedCountsFor(db, limited, now, maxDaysAhead),
   ]);
   return rows.map(({ location, rules }) =>
     toSummary(
@@ -285,6 +346,7 @@ export async function listLocations({ db = getDb(), now = new Date() }: ServiceO
       (closed.get(location.id) ?? []).map((c) => c.date),
       now,
       specials.has(location.id),
+      booked.get(location.id),
     ),
   );
 }
@@ -292,10 +354,10 @@ export async function listLocations({ db = getDb(), now = new Date() }: ServiceO
 /** One visible location with its closed dates in the booking window. */
 export async function getLocation(locationId: string, opts: ServiceOptions = {}): Promise<LocationDetail> {
   const { db = getDb(), now = new Date() } = opts;
-  const { location, rules, closed, windows } = await loadAvailability(locationId, db, now);
+  const { location, rules, closed, windows, booked } = await loadAvailability(locationId, db, now);
   const specials = await locationsWithSpecials(db, [location.id], now);
   return {
-    ...toSummary(location, rules, windows, closed.map((c) => c.date), now, specials.has(location.id)),
+    ...toSummary(location, rules, windows, closed.map((c) => c.date), now, specials.has(location.id), booked),
     weeklyHours: rules?.weeklyHours ?? CLOSED_WEEK,
     slotMinutes: rules?.slotMinutes ?? 30,
     daysAhead: rules?.daysAhead ?? 0,
@@ -306,8 +368,8 @@ export async function getLocation(locationId: string, opts: ServiceOptions = {})
 /** Today through today + daysAhead, each day available or "Not available", with its published windows. */
 export async function getPickupDays(locationId: string, opts: ServiceOptions = {}): Promise<PickupDay[]> {
   const { db = getDb(), now = new Date() } = opts;
-  const { rules, closed, windows } = await loadAvailability(locationId, db, now);
-  return pickupDays(rules, windows, closed.map((c) => c.date), now);
+  const { rules, closed, windows, booked } = await loadAvailability(locationId, db, now);
+  return pickupDays(rules, windows, closed.map((c) => c.date), now, booked);
 }
 
 /** Open pickup slots for one Phoenix calendar day. Empty when unpublished, closed or outside the window. */
@@ -317,7 +379,39 @@ export async function getLocationSlots(
   opts: ServiceOptions = {},
 ): Promise<PickupSlot[]> {
   const { db = getDb(), now = new Date() } = opts;
-  const { rules, closed, windows } = await loadAvailability(locationId, db, now);
+  const { rules, closed, windows, booked } = await loadAvailability(locationId, db, now);
   if (!rules) return [];
-  return openSlots(rules, windows, closed.map((c) => c.date), date, now);
+  return openSlots(rules, windows, closed.map((c) => c.date), date, now, booked);
+}
+
+/**
+ * Checks, inside the order's transaction, that `slotStartsAt` is an open slot of the visible location right
+ * now (Rule 7): published, after the cut-off, inside days_ahead, not closed, not full. Callers lock the slot
+ * first (see orders.ts) so two orders cannot both take its last place. Returns the location and the slot
+ * (start as UTC ISO). Throws LocationNotFoundError for a hidden or unknown location.
+ */
+export async function assertSlotOpen(
+  db: DbOrTx,
+  locationId: string,
+  slotStartsAt: string,
+  now: Date,
+): Promise<{ location: LocationRow; slot: { startsAt: string; label: string } }> {
+  const t = Date.parse(slotStartsAt);
+  if (!Number.isFinite(t)) throw new SlotClosedError();
+  const startsAt = new Date(t).toISOString();
+  const { location, rules, closed, windows, booked } = await loadAvailability(locationId, db, now);
+  if (!rules) throw new SlotClosedError();
+  const slot = openSlots(rules, windows, closed.map((c) => c.date), phoenixDate(new Date(t)), now, booked).find(
+    (s) => s.startsAt === startsAt,
+  );
+  if (!slot) throw new SlotClosedError();
+  return { location, slot: { startsAt: slot.startsAt, label: slot.label } };
+}
+
+/** True when `at` falls inside a window the location published on that Arizona date (pickup time at confirm). */
+export async function insidePublishedWindow(db: DbOrTx, locationId: string, at: Date): Promise<boolean> {
+  const date = phoenixDate(at);
+  const windows = (await windowsBetween(db, [locationId], date, date)).get(locationId)?.get(date) ?? [];
+  const t = at.getTime();
+  return windows.some((w) => Date.parse(`${date}T${w.from}:00-07:00`) <= t && t < Date.parse(`${date}T${w.to}:00-07:00`));
 }
