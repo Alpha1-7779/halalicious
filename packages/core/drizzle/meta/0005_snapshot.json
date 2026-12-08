@@ -1,5 +1,5 @@
 {
-  "id": "eab6f7b4-d4c7-45a7-9018-df3112603d4f",
+  "id": "ab7a5316-477f-453f-9cbb-dcab13dcdbdc",
   "prevId": "a4a7170e-bf1e-4c02-bd29-57d278636c28",
   "version": "7",
   "dialect": "postgresql",
@@ -1744,6 +1744,21 @@
           "columns": [
             {
               "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "orders_customer_email_idx": {
+          "name": "orders_customer_email_idx",
+          "columns": [
+            {
+              "expression": "customer_email",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

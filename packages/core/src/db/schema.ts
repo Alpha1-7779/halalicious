@@ -404,6 +404,8 @@ export const orders = pgTable(
     index("orders_status_slot_idx").on(t.status, t.requestedSlotAt),
     index("orders_location_slot_idx").on(t.locationId, t.requestedSlotAt),
     index("orders_customer_id_idx").on(t.customerId),
+    // Account pages list orders by the email typed for them (Rule 19).
+    index("orders_customer_email_idx").on(t.customerEmail),
     index("orders_created_at_idx").on(t.createdAt),
   ],
 );

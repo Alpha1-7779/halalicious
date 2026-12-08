@@ -51,7 +51,7 @@ import {
   type ErrorDetail,
 } from "./errors";
 import { hashToken, statusToken, tokensEqual } from "./links";
-import { assertSlotOpen, insidePublishedWindow } from "./locations";
+import { assertSlotOpen, isPickupTimeOpen } from "./locations";
 import {
   cancelledMessages,
   confirmedMessages,
@@ -88,6 +88,14 @@ export interface OrderServiceOptions {
   now?: Date;
   /** Defaults to `process.env`; tests pass their own. */
   env?: OrderEnv;
+}
+
+/**
+ * A signed-in customer, identified by the verified sign-in email (ADR-0003). Rule 19: an order belongs to the
+ * account only when the email typed for that order matches; a phone number alone never links an order.
+ */
+export interface CustomerAccount {
+  email: string;
 }
 
 // ---------- statuses (Rule 1) ----------
@@ -353,15 +361,29 @@ async function upsertCustomer(tx: DbOrTx, c: CheckoutRequest["customer"], now: D
   return row!;
 }
 
-/** Same Idempotency-Key again: the same checkout gets its order back; a different one is a conflict. */
+/** Options in a fixed order, so `{a, b}` and `{b, a}` compare equal. */
+const optionsKey = (o: Record<string, string>) => JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+
+/**
+ * Same Idempotency-Key again: the identical checkout gets its order back. Anything different (customer, email,
+ * note, location, slot, or any line's item, quantity or options) is a conflict, never a silent replay.
+ */
 async function replay(tx: DbOrTx, existing: OrderRow, request: CheckoutRequest, secret: string | undefined, now: Date) {
   const [customer] = existing.customerId
     ? await tx.select({ phone: customers.phone }).from(customers).where(eq(customers.id, existing.customerId))
     : [];
+  const items = await itemsOf(tx, existing.id);
+  const lineKey = (l: { productId: string; qty: number; options: Record<string, string> }) =>
+    `${l.productId}|${l.qty.toFixed(2)}|${optionsKey(l.options)}`;
   const sameCheckout =
     customer?.phone === request.customer.phone &&
+    existing.customerName === request.customer.name &&
+    existing.customerEmail === request.customer.email &&
+    existing.customerNote === (request.note?.trim() || null) &&
     existing.locationId === request.locationId &&
-    existing.requestedSlotAt?.getTime() === Date.parse(request.slotStartsAt);
+    existing.requestedSlotAt?.getTime() === Date.parse(request.slotStartsAt) &&
+    items.map((i) => lineKey({ productId: i.productId, qty: Number(i.qty), options: i.options })).join("\n") ===
+      request.items.map((i) => lineKey(i)).join("\n");
   if (!sameCheckout) throw new IdempotencyConflictError();
   return { order: await viewOf(tx, existing, now), statusToken: statusToken(existing.id, secret) };
 }
@@ -378,14 +400,19 @@ async function findByIdempotencyKey(tx: DbOrTx, key: string): Promise<OrderRow |
  */
 export async function createOrder(
   request: CheckoutRequest,
-  opts: OrderServiceOptions & { idempotencyKey: string },
+  opts: OrderServiceOptions & {
+    idempotencyKey: string;
+    /** Reads the time; tests replace it. Read again after the slot lock, which can wait. Default: `now`, else the real clock. */
+    clock?: () => Date;
+  },
 ): Promise<CreateOrderResponse> {
-  const { db = getDb(), now = new Date(), env = process.env, idempotencyKey } = opts;
+  const { db = getDb(), env = process.env, idempotencyKey } = opts;
+  const clock = opts.clock ?? (() => opts.now ?? new Date());
   const orderId = randomUUID();
   // Throws before anything is written when ORDER_LINK_SECRET is missing or short.
   const token = statusToken(orderId, env.ORDER_LINK_SECRET);
   try {
-    return await db.transaction((tx) => createInTx(tx, { request, orderId, token, idempotencyKey, now, env }));
+    return await db.transaction((tx) => createInTx(tx, { request, orderId, token, idempotencyKey, clock, env }));
   } catch (err) {
     const { code, constraint } = pgError(err);
     if (code !== "23505" || constraint !== "orders_idempotency_key_unique") throw err;
@@ -393,28 +420,29 @@ export async function createOrder(
     return db.transaction(async (tx) => {
       const existing = await findByIdempotencyKey(tx, idempotencyKey);
       if (!existing) throw err;
-      return replay(tx, existing, request, env.ORDER_LINK_SECRET, now);
+      return replay(tx, existing, request, env.ORDER_LINK_SECRET, clock());
     });
   }
 }
 
 async function createInTx(
   tx: DbOrTx,
-  a: { request: CheckoutRequest; orderId: string; token: string; idempotencyKey: string; now: Date; env: OrderEnv },
+  a: { request: CheckoutRequest; orderId: string; token: string; idempotencyKey: string; clock: () => Date; env: OrderEnv },
 ): Promise<CreateOrderResponse> {
-  const { request, orderId, token, idempotencyKey, now, env } = a;
+  const { request, orderId, token, idempotencyKey, clock, env } = a;
+  const startedAt = clock();
   const existing = await findByIdempotencyKey(tx, idempotencyKey);
-  if (existing) return replay(tx, existing, request, env.ORDER_LINK_SECRET, now);
+  if (existing) return replay(tx, existing, request, env.ORDER_LINK_SECRET, startedAt);
 
   const settings = await getOwnerSettings({ db: tx });
 
   // Customer (locked), block and daily limit (Rule 9).
-  const customer = await upsertCustomer(tx, request.customer, now);
+  const customer = await upsertCustomer(tx, request.customer, startedAt);
   // A double tap from the same phone waited on that lock: the first request may have committed meanwhile.
   const committed = await findByIdempotencyKey(tx, idempotencyKey);
-  if (committed) return replay(tx, committed, request, env.ORDER_LINK_SECRET, now);
+  if (committed) return replay(tx, committed, request, env.ORDER_LINK_SECRET, startedAt);
   if (customer.blockedAt) throw new ForbiddenError();
-  const dayStart = new Date(`${phoenixDate(now)}T00:00:00-07:00`);
+  const dayStart = new Date(`${phoenixDate(startedAt)}T00:00:00-07:00`);
   const [today] = await tx
     .select({ n: count() })
     .from(orders)
@@ -423,7 +451,7 @@ async function createInTx(
         eq(orders.customerId, customer.id),
         eq(orders.source, "web"),
         gte(orders.createdAt, dayStart),
-        lt(orders.createdAt, new Date(`${addDays(phoenixDate(now), 1)}T00:00:00-07:00`)),
+        lt(orders.createdAt, new Date(`${addDays(phoenixDate(startedAt), 1)}T00:00:00-07:00`)),
       ),
     );
   if ((today?.n ?? 0) >= settings.orders_per_phone_per_day) throw new RateLimitedError();
@@ -431,6 +459,8 @@ async function createInTx(
   // Slot (Rule 7): lock it, then check it with the orders that already hold a place.
   const slotIso = new Date(Date.parse(request.slotStartsAt)).toISOString();
   await tx.execute(sql`select pg_advisory_xact_lock(${sql.raw(String(SLOT_LOCK_NAMESPACE))}, hashtext(${`${request.locationId}|${slotIso}`}))`);
+  // Read the clock again: waiting for the lock may have taken the slot past its cut-off.
+  const now = clock();
   const { location, slot } = await assertSlotOpen(tx, request.locationId, request.slotStartsAt, now);
   const slotAt = new Date(slot.startsAt);
 
@@ -566,11 +596,10 @@ export function confirmOrder(orderId: string, input: ConfirmInput, opts: OrderSe
     } else if (items.every((i) => unavailable.has(i.id))) {
       problems.push({ path: "unavailableItemIds", message: "No line left to confirm: decline the order instead" });
     }
+    // The default (the requested slot) is checked too: the owner may have unpublished it or closed the day since.
     const pickupAt = input.pickupAt ?? order.requestedSlotAt!;
-    if (input.pickupAt && input.pickupAt.getTime() !== order.requestedSlotAt?.getTime()) {
-      if (!(await insidePublishedWindow(tx, order.locationId, input.pickupAt))) {
-        problems.push({ path: "pickupAt", message: "Choose a time inside a published pickup window" });
-      }
+    if (!(await isPickupTimeOpen(tx, order.locationId, pickupAt))) {
+      problems.push({ path: "pickupAt", message: "Choose a time inside a published pickup window on an open day" });
     }
     if (problems.length) throw new ValidationError(problems);
 
@@ -631,12 +660,12 @@ export function cancelOrder(
 }
 
 /**
- * Customer cancel from the account (`customerId`) or the status page (`statusToken`), allowed only as
+ * Customer cancel from the account (verified email) or the status page (`statusToken`), allowed only as
  * `customer_cancel` says right now. Wrong customer or token -> NOT_FOUND. Cancelling twice returns the order.
  */
 export function cancelOrderAsCustomer(
   number: string,
-  auth: { customerId: string } | { statusToken: string },
+  auth: { account: CustomerAccount } | { statusToken: string },
   input: { reason?: string | null } = {},
   opts: OrderServiceOptions = {},
 ): Promise<OrderView> {
@@ -651,8 +680,11 @@ export function cancelOrderAsCustomer(
   });
 }
 
-function ownsOrder(order: OrderRow, auth: { customerId: string } | { statusToken: string }): boolean {
-  if ("customerId" in auth) return !!order.customerId && order.customerId === auth.customerId;
+/** The account's verified email, as stored (lower-case, trimmed). */
+const accountEmail = (account: CustomerAccount) => account.email.trim().toLowerCase();
+
+function ownsOrder(order: OrderRow, auth: { account: CustomerAccount } | { statusToken: string }): boolean {
+  if ("account" in auth) return order.customerEmail !== null && order.customerEmail === accountEmail(auth.account);
   return tokensEqual(hashToken(auth.statusToken), order.publicTokenHash);
 }
 
@@ -727,13 +759,13 @@ export async function getOrderForStatusPage(number: string, token: string, opts:
   return viewOf(db, order, now);
 }
 
-/** One order of the signed-in customer; another customer's order -> NOT_FOUND. */
-export async function getCustomerOrder(customerId: string, number: string, opts: OrderServiceOptions = {}): Promise<OrderView> {
+/** One order of the signed-in customer (Rule 19: its email matches); anything else -> NOT_FOUND. */
+export async function getCustomerOrder(account: CustomerAccount, number: string, opts: OrderServiceOptions = {}): Promise<OrderView> {
   const { db = getDb(), now = new Date() } = opts;
   const [order] = await db
     .select()
     .from(orders)
-    .where(and(eq(orders.number, number), eq(orders.customerId, customerId)));
+    .where(and(eq(orders.number, number), eq(orders.customerEmail, accountEmail(account))));
   if (!order) throw new NotFoundError();
   return viewOf(db, order, now);
 }
@@ -746,9 +778,9 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   return id && /^[0-9a-f-]{36}$/.test(id) && Number.isFinite(createdAt.getTime()) ? { createdAt, id } : null;
 }
 
-/** The signed-in customer's orders, newest first, `limit` per page. */
+/** The signed-in customer's orders (Rule 19: placed with the verified email), newest first, `limit` per page. */
 export async function listCustomerOrders(
-  customerId: string,
+  account: CustomerAccount,
   page: { cursor?: string; limit?: number } = {},
   opts: OrderServiceOptions = {},
 ): Promise<MyOrdersResponse> {
@@ -765,7 +797,7 @@ export async function listCustomerOrders(
     .from(orders)
     .where(
       and(
-        eq(orders.customerId, customerId),
+        eq(orders.customerEmail, accountEmail(account)),
         after
           ? or(lt(orders.createdAt, after.createdAt), and(eq(orders.createdAt, after.createdAt), lt(orders.id, after.id)))
           : undefined,

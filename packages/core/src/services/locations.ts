@@ -408,9 +408,17 @@ export async function assertSlotOpen(
   return { location, slot: { startsAt: slot.startsAt, label: slot.label } };
 }
 
-/** True when `at` falls inside a window the location published on that Arizona date (pickup time at confirm). */
-export async function insidePublishedWindow(db: DbOrTx, locationId: string, at: Date): Promise<boolean> {
+/**
+ * True when `at` is a time the location offers pickup right now: inside a window it currently publishes on that
+ * Arizona date, and the date is not closed. Used when the owner confirms (the default or a moved pickup time).
+ */
+export async function isPickupTimeOpen(db: DbOrTx, locationId: string, at: Date): Promise<boolean> {
   const date = phoenixDate(at);
+  const [closed] = await db
+    .select({ date: locationClosedDates.date })
+    .from(locationClosedDates)
+    .where(and(eq(locationClosedDates.locationId, locationId), eq(locationClosedDates.date, date)));
+  if (closed) return false;
   const windows = (await windowsBetween(db, [locationId], date, date)).get(locationId)?.get(date) ?? [];
   const t = at.getTime();
   return windows.some((w) => Date.parse(`${date}T${w.from}:00-07:00`) <= t && t < Date.parse(`${date}T${w.to}:00-07:00`));

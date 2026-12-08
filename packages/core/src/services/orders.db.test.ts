@@ -8,6 +8,7 @@ import type { Db, DbOrTx } from "../db/client";
 import {
   categories,
   customers,
+  locationClosedDates,
   locationPickupRules,
   locationProducts,
   locations,
@@ -322,6 +323,40 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
       });
     });
 
+    it("refuses a reused Idempotency-Key with a different basket, email or note (no silent replay)", async () => {
+      await rolledBack(async (tx) => {
+        const f = await fixture(tx, "h2");
+        const k = key();
+        await place(tx, f.request(), { idempotencyKey: k });
+        const changed = [
+          f.request({ items: [{ productId: f.goat.id, qty: 2, options: { [f.cut]: "Curry cut" } }, { productId: f.pack.id, qty: 1 }] }),
+          f.request({ items: [{ productId: f.goat.id, qty: 1.5, options: { [f.cut]: "Whole" } }, { productId: f.pack.id, qty: 1 }] }),
+          f.request({ items: [{ productId: f.goat.id, qty: 1.5, options: { [f.cut]: "Curry cut" } }] }),
+          f.request({ customer: { name: "Jane Example", phone: "(480) 555-0101", email: "jane2@example.com" } }),
+          f.request({ note: "Please cut small" }),
+        ];
+        for (const request of changed) {
+          await expect(place(tx, request, { idempotencyKey: k })).rejects.toBeInstanceOf(IdempotencyConflictError);
+        }
+        // The identical checkout still replays.
+        await expect(place(tx, f.request(), { idempotencyKey: k })).resolves.toMatchObject({ order: { number: "26-0001" } });
+      });
+    });
+
+    it("checks the slot with the time read after the slot lock (a wait can pass the cut-off)", async () => {
+      await rolledBack(async (tx) => {
+        const f = await fixture(tx, "cl");
+        // First read: 9:00 Arizona Saturday (before the 9:30 cut-off). After the lock: 9:31.
+        const times = [new Date("2026-12-12T16:00:00Z"), new Date("2026-12-12T16:31:00Z")];
+        let calls = 0;
+        const clock = () => times[Math.min(calls++, times.length - 1)]!;
+        await expect(
+          createOrder(f.request(), { db: tx, env: ENV, idempotencyKey: key(), clock }),
+        ).rejects.toBeInstanceOf(SlotClosedError);
+        expect(calls).toBeGreaterThanOrEqual(2);
+      });
+    });
+
     it("refuses the order after orders_per_phone_per_day orders from one phone that Arizona day (RATE_LIMITED)", async () => {
       await rolledBack(async (tx) => {
         const f = await fixture(tx, "i");
@@ -456,6 +491,23 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
       });
     });
 
+    it("confirm refuses the requested slot once its window is unpublished or its day is closed", async () => {
+      await rolledBack(async (tx) => {
+        const unpublished = await placed(tx, "r2");
+        await tx.delete(pickupWindows).where(eq(pickupWindows.locationId, unpublished.f.locationId));
+        await expect(confirmOrder(unpublished.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(ValidationError);
+        expect(await availableHundredths(tx, unpublished.pool, "lb", 90)).toBe(750); // still only held
+
+        const closed = await placed(tx, "r3");
+        await tx.insert(locationClosedDates).values({ locationId: closed.f.locationId, date: SAT, reason: "Truck service" });
+        await expect(confirmOrder(closed.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(ValidationError);
+        await expect(
+          confirmOrder(closed.id, { pickupAt: new Date("2026-12-12T21:00:00Z"), actor: staff }, opts(tx)),
+        ).rejects.toBeInstanceOf(ValidationError);
+        expect((await orderRow(tx, closed.number)).status).toBe("pending");
+      });
+    });
+
     it("decline releases the hold and emails the reason", async () => {
       await rolledBack(async (tx) => {
         const o = await placed(tx, "s");
@@ -540,16 +592,17 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
       });
     });
 
-    it("customer cancel with a wrong token or as another customer is NOT_FOUND", async () => {
+    it("customer cancel with a wrong token or from another account is NOT_FOUND", async () => {
       await rolledBack(async (tx) => {
         const o = await placed(tx, "x");
         await setSetting(tx, "customer_cancel", "pending_only");
         await expect(cancelOrderAsCustomer(o.number, { statusToken: "x".repeat(43) }, {}, opts(tx))).rejects.toBeInstanceOf(NotFoundError);
         await expect(
-          cancelOrderAsCustomer(o.number, { customerId: "00000000-0000-4000-8000-000000000099" }, {}, opts(tx)),
+          cancelOrderAsCustomer(o.number, { account: { email: "sam@example.com" } }, {}, opts(tx)),
         ).rejects.toBeInstanceOf(NotFoundError);
-        const owner = (await orderRow(tx, o.number)).customerId!;
-        await expect(cancelOrderAsCustomer(o.number, { customerId: owner }, {}, opts(tx))).resolves.toMatchObject({ status: "cancelled" });
+        await expect(
+          cancelOrderAsCustomer(o.number, { account: { email: " Jane@Example.com " } }, {}, opts(tx)),
+        ).resolves.toMatchObject({ status: "cancelled" });
       });
     });
   });
@@ -574,14 +627,34 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
         for (const [i, slot] of [SLOT_1030, SLOT_1100, "2026-12-12T18:30:00.000Z"].entries()) {
           numbers.push((await place(tx, f.request({ slotStartsAt: slot }), { now: new Date(NOW.getTime() + i * 60_000) })).order.number);
         }
-        const customerId = (await orderRow(tx, numbers[0]!)).customerId!;
-        const page1 = await listCustomerOrders(customerId, { limit: 2 }, { db: tx });
+        const jane = { email: "jane@example.com" };
+        const page1 = await listCustomerOrders(jane, { limit: 2 }, { db: tx });
         expect(page1.orders.map((o) => o.number)).toEqual([numbers[2], numbers[1]]);
         expect(page1.orders[0]).toMatchObject({ itemCount: 2, locationName: `Chandler z` });
-        const page2 = await listCustomerOrders(customerId, { limit: 2, cursor: page1.nextCursor! }, { db: tx });
+        const page2 = await listCustomerOrders(jane, { limit: 2, cursor: page1.nextCursor! }, { db: tx });
         expect(page2).toMatchObject({ orders: [{ number: numbers[0] }], nextCursor: null });
-        await expect(getCustomerOrder(customerId, numbers[0]!, { db: tx })).resolves.toMatchObject({ number: numbers[0] });
-        await expect(getCustomerOrder("00000000-0000-4000-8000-000000000099", numbers[0]!, { db: tx })).rejects.toBeInstanceOf(NotFoundError);
+        await expect(getCustomerOrder(jane, numbers[0]!, { db: tx })).resolves.toMatchObject({ number: numbers[0] });
+        await expect(getCustomerOrder({ email: "sam@example.com" }, numbers[0]!, { db: tx })).rejects.toBeInstanceOf(NotFoundError);
+      });
+    });
+
+    it("a phone match never puts someone else's order in an account (Rule 19)", async () => {
+      await rolledBack(async (tx) => {
+        const f = await fixture(tx, "zz");
+        const janes = await place(tx, f.request());
+        // Someone else types Jane's phone with their own email: same customer row, different order email.
+        const other = await place(
+          tx,
+          f.request({ slotStartsAt: SLOT_1100, customer: { name: "Someone Else", phone: "480-555-0101", email: "someone@example.com" } }),
+        );
+        expect((await orderRow(tx, other.order.number)).customerId).toBe((await orderRow(tx, janes.order.number)).customerId);
+        const jane = { email: "jane@example.com" };
+        expect((await listCustomerOrders(jane, {}, { db: tx })).orders.map((o) => o.number)).toEqual([janes.order.number]);
+        await expect(getCustomerOrder(jane, other.order.number, { db: tx })).rejects.toBeInstanceOf(NotFoundError);
+        await setSetting(tx, "customer_cancel", "pending_only");
+        await expect(
+          cancelOrderAsCustomer(other.order.number, { account: jane }, {}, { db: tx, now: NOW, env: ENV }),
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
     });
   });
