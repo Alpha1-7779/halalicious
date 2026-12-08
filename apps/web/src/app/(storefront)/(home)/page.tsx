@@ -22,7 +22,11 @@ const orderSteps = [
 ];
 
 export default async function HomePage() {
-  const [locations, { seasonalSale }] = await Promise.all([getLocations(), getSite()]);
+  const [locations, site] = await Promise.all([
+    getLocations(),
+    getSite().catch(() => null),
+  ]);
+  const seasonalSale = site?.seasonalSale;
 
   return (
     <main id="main-content">
