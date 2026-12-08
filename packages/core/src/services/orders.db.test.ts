@@ -160,11 +160,16 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
     await close?.();
   });
 
-  /** Rolled back after each test; starts the 2026 order counter fresh so numbers are predictable. */
+  /**
+   * Rolled back after each test; starts the order counters and settings fresh so numbers and defaults are
+   * predictable. The settings table is locked first, before this transaction holds anything else: other test
+   * files seed settings in parallel transactions, and writing the same keys in a different order would deadlock.
+   */
   const rolledBack = (fn: (tx: DbOrTx) => Promise<void>) =>
     withRollback(db, async (tx) => {
-      await tx.delete(orderNumberCounters).where(inArray(orderNumberCounters.year, [2026, 2027]));
+      await tx.execute(sql`lock table ${settings} in share row exclusive mode`);
       await tx.delete(settings);
+      await tx.delete(orderNumberCounters).where(inArray(orderNumberCounters.year, [2026, 2027]));
       await fn(tx);
     });
 
