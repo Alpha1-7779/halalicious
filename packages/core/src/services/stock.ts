@@ -65,6 +65,46 @@ export async function availableHundredths(tx: DbOrTx, entry: Entry, unit: Unit, 
   return sellable + toHundredths(sums?.demand ?? 0);
 }
 
+/**
+ * Locks every pool the given products could draw from at a location in one stock week, in id order. Call it
+ * before holding several lines, so two orders (or an order and a confirm) always lock pools in the same order
+ * and never deadlock.
+ */
+export async function lockPoolsForProducts(tx: DbOrTx, productIds: string[], locationId: string, weekStart: IsoDate): Promise<void> {
+  if (!productIds.length) return;
+  await tx
+    .select({ id: stockEntries.id })
+    .from(stockEntries)
+    .where(
+      and(
+        inArray(stockEntries.productId, productIds),
+        eq(stockEntries.weekStart, weekStart),
+        or(eq(stockEntries.locationId, locationId), isNull(stockEntries.locationId)),
+      ),
+    )
+    .orderBy(stockEntries.id)
+    .for("update");
+}
+
+/** Locks, in id order, every pool the given order lines have movements in (see linePositions). */
+export async function lockPoolsOfLines(tx: DbOrTx, orderItemIds: string[]): Promise<string[]> {
+  if (!orderItemIds.length) return [];
+  const entryIds = (
+    await tx
+      .selectDistinct({ entryId: stockMovements.entryId })
+      .from(stockMovements)
+      .where(inArray(stockMovements.orderItemId, orderItemIds))
+  ).map((r) => r.entryId);
+  if (!entryIds.length) return [];
+  await tx
+    .select({ id: stockEntries.id })
+    .from(stockEntries)
+    .where(inArray(stockEntries.id, entryIds))
+    .orderBy(stockEntries.id)
+    .for("update");
+  return entryIds;
+}
+
 export interface HoldRequest {
   productId: string;
   unit: Unit;
@@ -110,20 +150,7 @@ export async function holdLine(
  * line waits, then reads the first one's movements and finds nothing left to give back.
  */
 async function linePositions(tx: DbOrTx, orderItemIds: string[]) {
-  if (!orderItemIds.length) return [];
-  const entryIds = (
-    await tx
-      .selectDistinct({ entryId: stockMovements.entryId })
-      .from(stockMovements)
-      .where(inArray(stockMovements.orderItemId, orderItemIds))
-  ).map((r) => r.entryId);
-  if (!entryIds.length) return [];
-  await tx
-    .select({ id: stockEntries.id })
-    .from(stockEntries)
-    .where(inArray(stockEntries.id, entryIds))
-    .orderBy(stockEntries.id)
-    .for("update");
+  if (!(await lockPoolsOfLines(tx, orderItemIds)).length) return [];
   const rows = await tx
     .select({
       orderItemId: stockMovements.orderItemId,

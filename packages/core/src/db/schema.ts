@@ -365,6 +365,12 @@ export const orders = pgTable(
       .references(() => locations.id, { onDelete: "restrict" }),
     locationName: text("location_name").notNull(),
     locationAddress: text("location_address").notNull(),
+    /**
+     * Name and email as typed for this order. Every message about the order goes here, never to whatever
+     * `customers.email` says later, so typing someone else's phone at checkout cannot redirect their mail.
+     */
+    customerName: text("customer_name"),
+    customerEmail: text("customer_email"),
     /** Slot the customer asked for; null for walk-in. */
     requestedSlotAt: timestamp("requested_slot_at", { withTimezone: true }),
     /** Pickup time the owner confirmed. */
@@ -392,11 +398,14 @@ export const orders = pgTable(
     check("orders_est_total_nonneg", sql`${t.estTotalCents} >= 0`),
     check("orders_slot_unless_walk_in", sql`${t.source} = 'walk_in' OR ${t.requestedSlotAt} IS NOT NULL`),
     check("orders_customer_unless_walk_in", sql`${t.source} = 'walk_in' OR ${t.customerId} IS NOT NULL`),
+    check("orders_customer_email_lowercase", sql`${t.customerEmail} IS NULL OR ${t.customerEmail} = lower(${t.customerEmail})`),
     check("orders_external_ref_needs_integration", sql`${t.externalRef} IS NULL OR ${t.integrationId} IS NOT NULL`),
     unique("orders_integration_external_ref").on(t.integrationId, t.externalRef),
     index("orders_status_slot_idx").on(t.status, t.requestedSlotAt),
     index("orders_location_slot_idx").on(t.locationId, t.requestedSlotAt),
     index("orders_customer_id_idx").on(t.customerId),
+    // Account pages list orders by the email typed for them (Rule 19).
+    index("orders_customer_email_idx").on(t.customerEmail),
     index("orders_created_at_idx").on(t.createdAt),
   ],
 );
