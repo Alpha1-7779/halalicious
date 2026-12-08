@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LocationSummary, PickupDay, SeasonalSale, SiteResponse } from "./index";
+import { contactFromEnv, formatPhone, LocationSummary, PickupDay, SeasonalSale, SiteResponse } from "./index";
 
 const sale = {
   on: true,
@@ -23,6 +23,35 @@ describe("SeasonalSale", () => {
     expect(SeasonalSale.safeParse({ ...sale, items: [{ ...sale.items[0], minLb: 50, maxLb: 30 }] }).success).toBe(false);
     expect(SeasonalSale.safeParse({ ...sale, name: "  " }).success).toBe(false);
     expect(SeasonalSale.safeParse({ ...sale, items: [] }).success).toBe(false);
+  });
+});
+
+describe("formatPhone", () => {
+  it.each([
+    ["+14805550101", "(480) 555-0101"],
+    ["+442079460958", "+442079460958"],
+  ])("formats %s for display", (number, expected) => {
+    expect(formatPhone(number)).toBe(expected);
+  });
+});
+
+describe("contactFromEnv", () => {
+  it.each([
+    { BUSINESS_PHONE: "", BUSINESS_WHATSAPP: "   " },
+    { BUSINESS_PHONE: "(480) 555-0101", BUSINESS_WHATSAPP: "+04805550102" },
+  ])("treats blank or invalid contact values as unconfigured (%j)", (env) => {
+    expect(contactFromEnv(env)).toEqual({ phoneTel: null, phoneDisplay: null, whatsappUrl: null });
+  });
+
+  it("trims valid settings and builds their display and WhatsApp values", () => {
+    expect(contactFromEnv({
+      BUSINESS_PHONE: " +14805550101 ",
+      BUSINESS_WHATSAPP: " +442079460958 ",
+    })).toEqual({
+      phoneTel: "+14805550101",
+      phoneDisplay: "(480) 555-0101",
+      whatsappUrl: "https://wa.me/442079460958",
+    });
   });
 });
 

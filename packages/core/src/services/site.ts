@@ -2,39 +2,13 @@
 // The sale and announcement are owner settings (edited in Admin > Settings, Step 4); the contact numbers
 // come from the environment so the test site can use a test number (spec Step 2b, decision 6).
 
-import { Announcement, SeasonalSale, type Contact, type SiteResponse } from "@halalicious/contracts";
+import { Announcement, contactFromEnv, SeasonalSale, type BusinessContactEnv, type SiteResponse } from "@halalicious/contracts";
 import { inArray } from "drizzle-orm";
 import { getDb, type DbOrTx } from "../db/client";
 import { settings } from "../db/schema";
 import { logger } from "../logger";
 
-export interface SiteEnv {
-  /** E.164, e.g. "+14805550101": shown for calls. */
-  BUSINESS_PHONE?: string;
-  /** E.164: the WhatsApp chat customers message (Reserve panel). */
-  BUSINESS_WHATSAPP?: string;
-}
-
-const E164 = /^\+[1-9]\d{7,14}$/;
-
-/** "+14805550101" -> "(480) 555-0101"; other countries keep the E.164 form. */
-export function formatPhone(e164: string): string {
-  const us = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
-  return us ? `(${us[1]}) ${us[2]}-${us[3]}` : e164;
-}
-
-/** Contact numbers from the environment; anything not in E.164 form is treated as not configured. */
-export function contactFromEnv(env: SiteEnv): Contact {
-  const phone = env.BUSINESS_PHONE?.trim();
-  const whatsapp = env.BUSINESS_WHATSAPP?.trim();
-  const validPhone = phone && E164.test(phone) ? phone : null;
-  const validWhatsapp = whatsapp && E164.test(whatsapp) ? whatsapp : null;
-  return {
-    phoneTel: validPhone,
-    phoneDisplay: validPhone && formatPhone(validPhone),
-    whatsappUrl: validWhatsapp && `https://wa.me/${validWhatsapp.slice(1)}`,
-  };
-}
+export type SiteEnv = BusinessContactEnv;
 
 export interface SiteOptions {
   db?: DbOrTx;

@@ -17,6 +17,7 @@ const sourceSans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
+  icons: { icon: { url: "/brand/favicon.png", type: "image/png" } },
   title: "Halalicious Meats — Meat on Wheels",
   description:
     "Fresh Zabiha Halal goat, lamb and chicken from our truck across the Phoenix area. Order ahead for pickup.",
