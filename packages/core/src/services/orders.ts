@@ -443,7 +443,15 @@ async function createInTx(
   const committed = await findByIdempotencyKey(tx, idempotencyKey);
   if (committed) return replay(tx, committed, request, env.ORDER_LINK_SECRET, startedAt);
   if (customer.blockedAt) throw new ForbiddenError();
-  const dayStart = new Date(`${phoenixDate(startedAt)}T00:00:00-07:00`);
+
+  // Slot (Rule 7): lock it, then check it with the orders that already hold a place.
+  const slotIso = new Date(Date.parse(request.slotStartsAt)).toISOString();
+  await tx.execute(sql`select pg_advisory_xact_lock(${sql.raw(String(SLOT_LOCK_NAMESPACE))}, hashtext(${`${request.locationId}|${slotIso}`}))`);
+  // Read the clock again: waiting for the lock may have taken the slot past its cut-off.
+  const now = clock();
+  // Daily limit (Rule 9) for the Arizona day this order is stamped with. The customer row is still locked, so
+  // orders from one phone take turns.
+  const dayStart = new Date(`${phoenixDate(now)}T00:00:00-07:00`);
   const [today] = await tx
     .select({ n: count() })
     .from(orders)
@@ -452,16 +460,10 @@ async function createInTx(
         eq(orders.customerId, customer.id),
         eq(orders.source, "web"),
         gte(orders.createdAt, dayStart),
-        lt(orders.createdAt, new Date(`${addDays(phoenixDate(startedAt), 1)}T00:00:00-07:00`)),
+        lt(orders.createdAt, new Date(`${addDays(phoenixDate(now), 1)}T00:00:00-07:00`)),
       ),
     );
   if ((today?.n ?? 0) >= settings.orders_per_phone_per_day) throw new RateLimitedError();
-
-  // Slot (Rule 7): lock it, then check it with the orders that already hold a place.
-  const slotIso = new Date(Date.parse(request.slotStartsAt)).toISOString();
-  await tx.execute(sql`select pg_advisory_xact_lock(${sql.raw(String(SLOT_LOCK_NAMESPACE))}, hashtext(${`${request.locationId}|${slotIso}`}))`);
-  // Read the clock again: waiting for the lock may have taken the slot past its cut-off.
-  const now = clock();
   const { location, slot } = await assertSlotOpen(tx, request.locationId, request.slotStartsAt, now);
   const slotAt = new Date(slot.startsAt);
 

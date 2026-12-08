@@ -369,6 +369,22 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
       });
     });
 
+    it("counts the daily limit on the Arizona day the order is stamped with, even across midnight", async () => {
+      await rolledBack(async (tx) => {
+        const f = await fixture(tx, "i2");
+        await setSetting(tx, "orders_per_phone_per_day", 1);
+        // One order already on Saturday 00:00:30 Arizona.
+        await place(tx, f.request(), { now: new Date("2026-12-12T07:00:30Z") });
+        // Checkout starts Friday 23:59 Arizona, the slot lock is passed at Saturday 00:01.
+        const times = [new Date("2026-12-12T06:59:00Z"), new Date("2026-12-12T07:01:00Z")];
+        let calls = 0;
+        const clock = () => times[Math.min(calls++, times.length - 1)]!;
+        await expect(
+          createOrder(f.request({ slotStartsAt: SLOT_1100 }), { db: tx, env: ENV, idempotencyKey: key(), clock }),
+        ).rejects.toBeInstanceOf(RateLimitedError);
+      });
+    });
+
     it("refuses a blocked customer (FORBIDDEN)", async () => {
       await rolledBack(async (tx) => {
         const f = await fixture(tx, "j");
