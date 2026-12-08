@@ -44,6 +44,34 @@ export const Contact = z.object({
 });
 export type Contact = z.infer<typeof Contact>;
 
+export interface BusinessContactEnv {
+  /** E.164, e.g. "+14805550101": shown for calls. */
+  BUSINESS_PHONE?: string;
+  /** E.164: the WhatsApp chat customers message (Reserve panel). */
+  BUSINESS_WHATSAPP?: string;
+}
+
+const E164 = /^\+[1-9]\d{7,14}$/;
+
+/** "+14805550101" -> "(480) 555-0101"; other countries keep the E.164 form. */
+export function formatPhone(e164: string): string {
+  const us = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
+  return us ? `(${us[1]}) ${us[2]}-${us[3]}` : e164;
+}
+
+/** Contact numbers from the environment; anything not in E.164 form is treated as not configured. */
+export function contactFromEnv(env: BusinessContactEnv): Contact {
+  const phone = env.BUSINESS_PHONE?.trim();
+  const whatsapp = env.BUSINESS_WHATSAPP?.trim();
+  const validPhone = phone && E164.test(phone) ? phone : null;
+  const validWhatsapp = whatsapp && E164.test(whatsapp) ? whatsapp : null;
+  return {
+    phoneTel: validPhone,
+    phoneDisplay: validPhone && formatPhone(validPhone),
+    whatsappUrl: validWhatsapp && `https://wa.me/${validWhatsapp.slice(1)}`,
+  };
+}
+
 export const SiteResponse = z.object({
   /** null when the sale is switched off or not set up. */
   seasonalSale: SeasonalSale.omit({ on: true }).nullable(),
