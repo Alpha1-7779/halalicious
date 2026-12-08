@@ -20,6 +20,15 @@ export function Button({
   return <button {...props} type={type} className={`${buttonStyles} ${variants[variant]} ${className}`} />;
 }
 
+// Native fragment links move keyboard focus to their in-page destination.
+export function ButtonAnchor({
+  variant = "primary",
+  className = "",
+  ...props
+}: ComponentProps<"a"> & { variant?: ButtonVariant }) {
+  return <a {...props} className={`${buttonStyles} ${variants[variant]} ${className}`} />;
+}
+
 export function ButtonLink({
   variant = "primary",
   className = "",

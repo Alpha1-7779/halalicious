@@ -13,6 +13,7 @@ const location: LocationSummary = {
   mapUrl: null,
   whatsappUrl: null,
   confirmed: false,
+  hasSpecials: false,
   nextPickup: null,
   todayHours: null,
   nextOpenDay: null,

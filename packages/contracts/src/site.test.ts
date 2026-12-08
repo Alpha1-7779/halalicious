@@ -52,6 +52,6 @@ describe("PickupDay and nextPickup", () => {
       todayHours: null, nextOpenDay: null,
     };
     expect(LocationSummary.safeParse(summary).success).toBe(false);
-    expect(LocationSummary.safeParse({ ...summary, nextPickup: null }).success).toBe(true);
+    expect(LocationSummary.parse({ ...summary, nextPickup: null }).hasSpecials).toBe(false);
   });
 });

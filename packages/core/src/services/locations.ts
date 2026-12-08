@@ -11,16 +11,20 @@ import {
   type PickupDay,
   type PickupSlot,
 } from "@halalicious/contracts";
-import { and, asc, eq, gte, inArray, isNull, lte, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, type SQL } from "drizzle-orm";
 import { getDb, type DbOrTx } from "../db/client";
 import {
+  categories,
   locationClosedDates,
   locationPickupRules,
+  locationProducts,
   locations,
   pickupWindows,
+  products,
   WEEKDAYS,
   type WeeklyHours,
 } from "../db/schema";
+import { isSpecialActive } from "./catalog-pricing";
 import { LocationNotFoundError } from "./errors";
 import { slotsForWindows, type SlotSettings, type TimeRange } from "./slots";
 
@@ -121,6 +125,7 @@ function toSummary(
   windows: WindowsByDate,
   closed: readonly IsoDate[],
   now: Date,
+  hasSpecials: boolean,
 ): LocationSummary {
   const next = nextPickup(rules, windows, closed, now);
   return {
@@ -134,6 +139,7 @@ function toSummary(
     mapUrl: loc.mapUrl,
     whatsappUrl: loc.whatsappUrl,
     confirmed: loc.confirmed,
+    hasSpecials,
     nextPickup: next,
     todayHours: todayHours(windows, closed, now),
     nextOpenDay: next && { date: next.date, from: next.from, to: next.to },
@@ -237,17 +243,49 @@ async function loadAvailability(locationId: string, db: DbOrTx, now: Date) {
   return { location, rules, closed: closed.get(location.id) ?? [], windows: windows.get(location.id) ?? new Map() };
 }
 
-/** Visible locations in sort order, each with its next published pickup. Three queries in total. */
+/** Locations with an active menu special, looked up together without loading their catalogs. */
+async function locationsWithSpecials(db: DbOrTx, locationIds: string[], now: Date): Promise<Set<string>> {
+  if (!locationIds.length) return new Set();
+  const candidates = await db
+    .select({
+      locationId: locationProducts.locationId,
+      priceCents: products.priceCents,
+      specialPriceCents: products.specialPriceCents,
+      specialStartsAt: products.specialStartsAt,
+      specialEndsAt: products.specialEndsAt,
+    })
+    .from(locationProducts)
+    .innerJoin(products, eq(locationProducts.productId, products.id))
+    .innerJoin(categories, eq(products.categoryId, categories.id))
+    .where(and(
+      inArray(locationProducts.locationId, locationIds),
+      eq(locationProducts.active, true),
+      eq(products.active, true),
+      eq(categories.active, true),
+      isNotNull(products.specialPriceCents),
+    ));
+  return new Set(candidates.filter((row) => isSpecialActive(row, now)).map(({ locationId }) => locationId));
+}
+
+/** Visible locations in sort order with their next published pickup and active specials flag. */
 export async function listLocations({ db = getDb(), now = new Date() }: ServiceOptions = {}): Promise<LocationSummary[]> {
   const rows = await selectLocations(db, visibleLocation);
   const ids = rows.map((r) => r.location.id);
   const maxDaysAhead = Math.max(0, ...rows.map((r) => r.rules?.daysAhead ?? 0));
-  const [closed, windows] = await Promise.all([
+  const [closed, windows, specials] = await Promise.all([
     closedDatesFor(db, ids, now, maxDaysAhead),
     windowsFor(db, ids, now, maxDaysAhead),
+    locationsWithSpecials(db, ids, now),
   ]);
   return rows.map(({ location, rules }) =>
-    toSummary(location, rules, windows.get(location.id)!, (closed.get(location.id) ?? []).map((c) => c.date), now),
+    toSummary(
+      location,
+      rules,
+      windows.get(location.id)!,
+      (closed.get(location.id) ?? []).map((c) => c.date),
+      now,
+      specials.has(location.id),
+    ),
   );
 }
 
@@ -255,8 +293,9 @@ export async function listLocations({ db = getDb(), now = new Date() }: ServiceO
 export async function getLocation(locationId: string, opts: ServiceOptions = {}): Promise<LocationDetail> {
   const { db = getDb(), now = new Date() } = opts;
   const { location, rules, closed, windows } = await loadAvailability(locationId, db, now);
+  const specials = await locationsWithSpecials(db, [location.id], now);
   return {
-    ...toSummary(location, rules, windows, closed.map((c) => c.date), now),
+    ...toSummary(location, rules, windows, closed.map((c) => c.date), now, specials.has(location.id)),
     weeklyHours: rules?.weeklyHours ?? CLOSED_WEEK,
     slotMinutes: rules?.slotMinutes ?? 30,
     daysAhead: rules?.daysAhead ?? 0,
