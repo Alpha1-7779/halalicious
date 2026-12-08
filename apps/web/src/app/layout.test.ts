@@ -1,4 +1,4 @@
-﻿import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { metadata } from "./layout";
 
 vi.mock("next/font/google", () => ({

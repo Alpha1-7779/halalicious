@@ -38,7 +38,7 @@ Cost: Starter web service (always on) + Postgres Basic-256mb + storage, about $1
 | `PUBLIC_BASE_URL` | `https://<your-domain>` |
 | `TZ` | `America/Phoenix` |
 | `SITE_ENV` | **Required.** `test` for hal.tst.wedigitiz.com; `production` only on the owner's real domain. Blank or missing = the whole site is `noindex`, so Google never lists it |
-| `BUSINESS_PHONE`, `BUSINESS_WHATSAPP` | Storefront contact numbers in E.164. Use a test WhatsApp number on the test site and the owner's business number in production. The storefront uses the public shop number when the phone setting is blank or invalid, and the resolved phone when the WhatsApp setting is blank or invalid. |
+| `BUSINESS_PHONE`, `BUSINESS_WHATSAPP` | Storefront contact numbers in E.164. Use a test WhatsApp number on the test site and the owner's business number in production. The footer and B7 Reserve panel use `resolveStorefrontContact` for WhatsApp. The resolver uses the public shop number when the phone setting is blank or invalid, and the resolved phone when the WhatsApp setting is blank or invalid. The `/site` contact fields report blank or invalid settings as `null`. |
 | `RESEND_API_KEY` | A Resend API key with **Sending access** only, limited to the domain `mail.wedigitiz.com`, named `halalicious-app` (create it at https://resend.com/api-keys). Never use a full-access key here. Used from Step 3 |
 | `EMAIL_FROM` | `order_noreply@mail.wedigitiz.com` (the verified Resend sending domain) |
 | `OWNER_EMAILS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_*` | fill in as each account is ready (used from Step 3) |

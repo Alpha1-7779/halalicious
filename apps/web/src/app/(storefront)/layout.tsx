@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -5,7 +6,9 @@ import { StorefrontBanners } from "@/components/storefront-banners";
 import { StorefrontContactProvider } from "@/components/storefront-contact-provider";
 import { resolveStorefrontContact } from "@/lib/storefront-contact";
 
-export default function StorefrontLayout({ children }: { children: ReactNode }) {
+export default async function StorefrontLayout({ children }: { children: ReactNode }) {
+  // Read BUSINESS_* at request time so a static page cannot bake in build-time values.
+  await connection();
   const { phoneTel, phoneDisplay, whatsAppHref } = resolveStorefrontContact({
     BUSINESS_PHONE: process.env.BUSINESS_PHONE,
     BUSINESS_WHATSAPP: process.env.BUSINESS_WHATSAPP,
