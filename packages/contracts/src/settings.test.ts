@@ -51,4 +51,10 @@ describe("UpdateSettingsRequest", () => {
     expect(UpdateSettingsRequest.safeParse({}).success).toBe(false);
     expect(UpdateSettingsRequest.safeParse({ stock_mode: "global" }).success).toBe(false);
   });
+
+  it("cannot switch online payments on (pay at pickup only, Rule 26)", () => {
+    expect(UpdateSettingsRequest.safeParse({ online_payments: true }).success).toBe(false);
+    expect(UpdateSettingsRequest.safeParse({ online_payments: false }).success).toBe(true);
+    expect(parseSetting("online_payments", true)).toBeNull();
+  });
 });

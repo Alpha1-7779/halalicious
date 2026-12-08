@@ -258,5 +258,18 @@ resize; already allowed to build in `pnpm-workspace.yaml`) · `@aws-sdk/client-s
      message content) and moves on. This keeps a broken alert channel from creating an alert loop; the log is
      the record.
 
+4. **No secret links in the outbox** (2026-12-08, from the #33 review). Outbox rows store a snapshot and the
+   order id, never a token or a token link; the worker builds links at send time and passes them to the
+   templates in memory only. Payloads and provider error bodies are never logged.
+   - **Owner Confirm/Decline:** the worker creates the action token when it sends the message (only the
+     SHA-256 hash is stored; 48 h from sending, single use, POST only, Rule 23). A retry after a failed send
+     creates a new token. Already-handled orders change nothing.
+   - **Customer status link:** the token is an HMAC of the order id with a server secret
+     (`ORDER_LINK_SECRET`, added in T12), so it is never stored, every email for the order carries the same
+     working link, and an idempotent checkout retry returns it too. `orders.public_token_hash` keeps its hash
+     for lookup. Rotating the secret invalidates old status links (signed-in customers still see their orders).
+   - **Telegram:** owner payloads for Telegram have no customer email field; a flagged order renders only a
+     Review link (admin sign-in), never a one-tap Confirm.
+
 ## Open questions
 1. Owner: which day does his stock week start? (default Monday until he says)

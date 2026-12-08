@@ -1,11 +1,19 @@
-// Outbox message payloads (spec "Messages", `notifications-outbox`). A service writes one outbox row per
-// message in the same transaction as the change; the worker renders and sends it later. Payloads are
-// self-contained snapshots, so the email and Telegram templates are pure functions of the payload and a
-// message says what was true when the change happened.
+// Outbox messages (spec "Messages", `notifications-outbox`, Decision 4).
 //
-// Secrets: `statusUrl`, `confirmUrl` and `declineUrl` carry one-time tokens. The database stores only
-// their hashes elsewhere; the outbox row holds the link until it is sent, and the sender clears these
-// fields after a successful send. Never log a payload.
+// Two shapes per message template:
+// - `OutboxPayload`: what a service writes to `outbox.payload` in the same transaction as the change.
+//   A self-contained snapshot (so a message says what was true at that moment) plus the order id.
+//   It never contains a secret: no token, no token link.
+// - `RenderInput`: the payload plus `links`, built by the worker at send time and passed to the pure
+//   email and Telegram templates. It exists only in memory while sending; never store or log it.
+//
+// Links (Decision 4): owner Confirm/Decline links get a fresh action token when the worker sends the
+// message (only its SHA-256 hash is stored; 48 h, single use, POST only). The customer status link is
+// derived from a server secret and the order id, so it is never stored and an idempotent checkout retry
+// returns the same working link.
+//
+// Channels: the owner's Telegram payloads have no customer email field at all, and a flagged order (a line
+// needs a stock decision) can only render a Review link in Telegram, never a one-tap Confirm.
 
 import { z } from "zod";
 import { Cents } from "./money";
@@ -60,81 +68,46 @@ export const OrderSnapshot = z.object({
 });
 export type OrderSnapshot = z.infer<typeof OrderSnapshot>;
 
-const CustomerFields = {
-  customerName: z.string(),
-  /** Status page link with its token. */
-  statusUrl: z.url(),
-};
+const orderRef = { orderId: z.uuid(), order: OrderSnapshot };
+const forCustomer = { ...orderRef, customerName: z.string() };
+const ownerEmailCustomer = z.object({ name: z.string(), phone: z.string(), email: z.string().nullable() });
+/** Telegram never shows the customer's email: the field does not exist here, so parsing drops it. */
+const ownerTelegramCustomer = z.object({ name: z.string(), phone: z.string() });
+const cancelledBy = { by: z.enum(["customer", "owner"]), reason: z.string().nullable() };
 
-const OwnerOrderFields = {
-  customer: z.object({
-    name: z.string(),
-    /** E.164. */
-    phone: z.string(),
-    /** Email only; Telegram messages never show the customer's email. */
-    email: z.string().nullable(),
-  }),
-  /** Some line needs a stock decision ("Available on request"): no one-tap Confirm, only Review. */
-  flagged: z.boolean(),
-};
+// ---------- persisted payloads (no secrets) ----------
 
-// ---------- one schema per template ----------
-
-/** `template` names the message to render; `event_type` is the part before the audience suffix. */
-export const OutboxMessage = z.discriminatedUnion("template", [
-  z.object({ template: z.literal("order.created.customer"), order: OrderSnapshot, ...CustomerFields }),
-  z.object({
-    template: z.literal("order.created.owner"),
-    order: OrderSnapshot,
-    ...OwnerOrderFields,
-    /** Opens the confirm page (GET shows it; only POST changes anything). */
-    confirmUrl: z.url(),
-    declineUrl: z.url(),
-  }),
-  z.object({
-    template: z.literal("order.confirmed"),
+const payloads = {
+  "order.created.customer": z.object(forCustomer),
+  "order.created.owner_email": z.object({ ...orderRef, customer: ownerEmailCustomer, flagged: z.boolean() }),
+  "order.created.owner_telegram": z.object({ ...orderRef, customer: ownerTelegramCustomer, flagged: z.boolean() }),
+  "order.confirmed": z.object({
+    ...forCustomer,
     order: OrderSnapshot.extend({ pickup: OrderTime }),
-    ...CustomerFields,
-    /** Show the estimated total (owner setting `show_estimates`). */
+    /** Owner setting `show_estimates`. */
     showEstimate: z.boolean(),
-    /** Pay-at-pickup line, e.g. Zelle name; empty = not set. */
+    /** Pay-at-pickup line; empty = not set. */
     zelleName: z.string(),
   }),
-  z.object({
-    template: z.literal("order.changed"),
-    order: OrderSnapshot,
-    ...CustomerFields,
+  "order.changed": z.object({
+    ...forCustomer,
     /** Plain sentences, e.g. "Pickup moved to Sat, Dec 12, 11:00 AM". */
     changes: z.array(z.string()).min(1),
     showEstimate: z.boolean(),
   }),
-  z.object({ template: z.literal("order.declined"), order: OrderSnapshot, ...CustomerFields, reason: z.string().nullable() }),
-  z.object({
-    template: z.literal("order.cancelled.customer"),
-    order: OrderSnapshot,
-    ...CustomerFields,
-    by: z.enum(["customer", "owner"]),
-    reason: z.string().nullable(),
-  }),
-  z.object({
-    template: z.literal("order.cancelled.owner"),
-    order: OrderSnapshot,
-    ...OwnerOrderFields,
-    by: z.enum(["customer", "owner"]),
-    reason: z.string().nullable(),
-  }),
-  z.object({ template: z.literal("order.expired"), order: OrderSnapshot, ...CustomerFields }),
-  z.object({
-    template: z.literal("order.unconfirmed"),
+  "order.declined": z.object({ ...forCustomer, reason: z.string().nullable() }),
+  "order.cancelled.customer": z.object({ ...forCustomer, ...cancelledBy }),
+  "order.cancelled.owner_email": z.object({ ...orderRef, customer: ownerEmailCustomer, ...cancelledBy }),
+  "order.cancelled.owner_telegram": z.object({ ...orderRef, customer: ownerTelegramCustomer, ...cancelledBy }),
+  "order.expired": z.object(forCustomer),
+  "order.unconfirmed": z.object({
+    orderId: z.uuid(),
     number: OrderNumber,
     locationName: z.string(),
     requestedSlot: OrderTime,
     minutesWaiting: z.number().int().nonnegative(),
-    /** Admin order page (sign-in required), not a token link. */
-    reviewUrl: z.url(),
   }),
-  z.object({
-    template: z.literal("stock.low"),
+  "stock.low": z.object({
     productName: z.string(),
     unit: Unit,
     /** What is left to sell, in `unit`. */
@@ -143,22 +116,94 @@ export const OutboxMessage = z.discriminatedUnion("template", [
     locationName: z.string().nullable(),
     weekStart: z.iso.date(),
   }),
-  z.object({
-    template: z.literal("outbox.failed"),
-    /** Identifies the failed row only; never its content. */
+  "outbox.failed": z.object({
+    /** Identifies the failed row only; never its content or recipient. */
     outboxId: z.uuid(),
     eventType: OutboxEventType,
     channel: OutboxChannel,
     attempts: z.number().int().positive(),
   }),
-]);
-export type OutboxMessage = z.infer<typeof OutboxMessage>;
-export type OutboxTemplate = OutboxMessage["template"];
+} as const;
 
-/** "order.created.owner" -> "order.created" (the `outbox.event_type` column). */
-export function outboxEventType(template: OutboxTemplate): OutboxEventType {
-  return OutboxEventType.parse(template.replace(/\.(customer|owner)$/, ""));
+export type OutboxTemplate = keyof typeof payloads;
+export const OUTBOX_TEMPLATES = Object.keys(payloads) as OutboxTemplate[];
+
+/** The channel each template is sent on. */
+export const TEMPLATE_CHANNEL: Record<OutboxTemplate, OutboxChannel> = {
+  "order.created.customer": "email",
+  "order.created.owner_email": "email",
+  "order.created.owner_telegram": "telegram",
+  "order.confirmed": "email",
+  "order.changed": "email",
+  "order.declined": "email",
+  "order.cancelled.customer": "email",
+  "order.cancelled.owner_email": "email",
+  "order.cancelled.owner_telegram": "telegram",
+  "order.expired": "email",
+  "order.unconfirmed": "telegram",
+  "stock.low": "telegram",
+  "outbox.failed": "telegram",
+};
+
+function withTemplate<T extends OutboxTemplate>(template: T) {
+  return payloads[template].extend({ template: z.literal(template) });
 }
 
-/** Fields holding one-time token links; the sender clears them once the message is sent. */
-export const OUTBOX_SECRET_FIELDS = ["statusUrl", "confirmUrl", "declineUrl"] as const;
+/** What services write to `outbox.payload`. Contains no token and no token link. */
+export const OutboxPayload = z.discriminatedUnion("template", [
+  withTemplate("order.created.customer"),
+  withTemplate("order.created.owner_email"),
+  withTemplate("order.created.owner_telegram"),
+  withTemplate("order.confirmed"),
+  withTemplate("order.changed"),
+  withTemplate("order.declined"),
+  withTemplate("order.cancelled.customer"),
+  withTemplate("order.cancelled.owner_email"),
+  withTemplate("order.cancelled.owner_telegram"),
+  withTemplate("order.expired"),
+  withTemplate("order.unconfirmed"),
+  withTemplate("stock.low"),
+  withTemplate("outbox.failed"),
+]);
+export type OutboxPayload = z.infer<typeof OutboxPayload>;
+
+// ---------- render input (payload + links built at send time; memory only) ----------
+
+const statusLink = z.object({ statusUrl: z.url() });
+/** Owner email always offers Confirm/Decline: the confirm page itself shows any stock choices. */
+const confirmDeclineLinks = z.object({ confirmUrl: z.url(), declineUrl: z.url() });
+/** Admin order page; sign-in required, no token. */
+const reviewLink = z.object({ reviewUrl: z.url() });
+
+/** Telegram for a new order: one-tap Confirm/Decline, or Review only when the order is flagged. */
+const telegramCreatedLinks = z.discriminatedUnion("kind", [
+  confirmDeclineLinks.extend({ kind: z.literal("confirm_decline") }),
+  reviewLink.extend({ kind: z.literal("review") }),
+]);
+
+export const RenderInput = z.discriminatedUnion("template", [
+  withTemplate("order.created.customer").extend({ links: statusLink }),
+  withTemplate("order.created.owner_email").extend({ links: confirmDeclineLinks }),
+  payloads["order.created.owner_telegram"]
+    .extend({ template: z.literal("order.created.owner_telegram"), links: telegramCreatedLinks })
+    .refine((m) => !m.flagged || m.links.kind === "review", {
+      message: "a flagged order gets no one-tap Confirm in Telegram",
+      path: ["links"],
+    }),
+  withTemplate("order.confirmed").extend({ links: statusLink }),
+  withTemplate("order.changed").extend({ links: statusLink }),
+  withTemplate("order.declined").extend({ links: statusLink }),
+  withTemplate("order.cancelled.customer").extend({ links: statusLink }),
+  withTemplate("order.cancelled.owner_email").extend({ links: reviewLink }),
+  withTemplate("order.cancelled.owner_telegram").extend({ links: reviewLink }),
+  withTemplate("order.expired").extend({ links: statusLink }),
+  withTemplate("order.unconfirmed").extend({ links: reviewLink }),
+  withTemplate("stock.low").extend({ links: z.object({}) }),
+  withTemplate("outbox.failed").extend({ links: z.object({}) }),
+]);
+export type RenderInput = z.infer<typeof RenderInput>;
+
+/** "order.created.owner_telegram" -> "order.created" (the `outbox.event_type` column). */
+export function outboxEventType(template: OutboxTemplate): OutboxEventType {
+  return OutboxEventType.parse(template.replace(/\.(customer|owner_email|owner_telegram)$/, ""));
+}

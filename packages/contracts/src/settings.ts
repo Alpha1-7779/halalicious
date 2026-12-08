@@ -43,8 +43,11 @@ export const SettingSchemas = {
   telegram_enabled: z.boolean(),
   /** Name shown next to Zelle at checkout; empty = "Zelle: set in admin". */
   zelle_name: z.string().trim().max(80),
-  /** Online payment module; stays off until a provider is chosen. */
-  online_payments: z.boolean(),
+  /**
+   * Online payment module. Pay at pickup only (Rule 26): stays off until a provider is chosen, which needs
+   * a code change and a decision, not just a settings switch.
+   */
+  online_payments: z.literal(false),
   seasonal_sale: SeasonalSale,
   announcement: Announcement,
 } as const;

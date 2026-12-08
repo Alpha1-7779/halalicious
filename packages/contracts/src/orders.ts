@@ -208,7 +208,10 @@ export type OrderView = z.infer<typeof OrderView>;
 /** Answer to a successful checkout; the web app redirects to `/orders/{number}?t={statusToken}`. */
 export const CreateOrderResponse = z.object({
   order: OrderView,
-  /** Secret for the status-page link. Only its hash is stored; it is never shown again. */
+  /**
+   * Secret for the status-page link (Decision 4): derived from a server secret and the order id, never
+   * stored, so an idempotent retry of the same checkout returns the same working link.
+   */
   statusToken: z.string().min(32).max(128),
 });
 export type CreateOrderResponse = z.infer<typeof CreateOrderResponse>;
