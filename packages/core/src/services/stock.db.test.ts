@@ -162,31 +162,69 @@ describe.skipIf(!TEST_DATABASE_URL)("stock ledger (Postgres)", () => {
     });
   });
 
-  it("lets exactly one of two concurrent orders take the last pound", () => withCommittedFixtures(async () => {
-    const tag = `race${Date.now()}`;
-    let f!: Awaited<ReturnType<typeof fixture>>;
-    let lines: string[] = [];
-    await db.transaction(async (tx) => {
-      f = await fixture(tx, tag);
-      await f.pool({ supply: "1.2" }); // 1.08 lb sellable: room for one 1 lb hold
-      lines = [await f.orderLine("1"), await f.orderLine("1")];
+  /** Commits a fixture (two transactions must see it), runs `fn`, then deletes every row it made. */
+  const committed = (supply: string, fn: (f: Awaited<ReturnType<typeof fixture>>, entryId: string) => Promise<void>) =>
+    withCommittedFixtures(async () => {
+      const tag = `race${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      let f!: Awaited<ReturnType<typeof fixture>>;
+      let entryId = "";
+      await db.transaction(async (tx) => {
+        f = await fixture(tx, tag);
+        entryId = (await f.pool({ supply })).id;
+      });
+      try {
+        await fn(f, entryId);
+      } finally {
+        const entryIds = (await db.select({ id: stockEntries.id }).from(stockEntries).where(eq(stockEntries.productId, f.product.id))).map((e) => e.id);
+        await db.delete(stockMovements).where(inArray(stockMovements.entryId, entryIds));
+        await db.delete(stockEntries).where(eq(stockEntries.productId, f.product.id));
+        await db.delete(orders).where(eq(orders.locationId, f.locationId));
+        await db.delete(customers).where(like(customers.phone, `+1480555${String(f.product.plu).slice(-4)}`));
+        await db.delete(products).where(eq(products.id, f.product.id));
+        await db.delete(categories).where(eq(categories.slug, `stock-${tag}`));
+        await db.delete(locations).where(eq(locations.id, f.locationId));
+      }
     });
-    try {
+
+  const availableNow = async (entryId: string) => {
+    const [entry] = await db.select().from(stockEntries).where(eq(stockEntries.id, entryId));
+    return availableHundredths(db, entry!, "lb", 90);
+  };
+
+  it("lets exactly one of two concurrent orders take the last pound", () =>
+    committed("1.2", async (f) => {
+      // 1.08 lb sellable: room for one 1 lb hold.
+      const lines = await db.transaction(async (tx) => [await f.orderLine("1"), await f.orderLine("1")]);
       const results = await Promise.allSettled(
         lines.map((line) => db.transaction((tx) => holdLine(tx, f.req(1, line), settings))),
       );
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
       expect(failed.reason).toBeInstanceOf(OutOfStockError);
-    } finally {
-      const entryIds = (await db.select({ id: stockEntries.id }).from(stockEntries).where(eq(stockEntries.productId, f.product.id))).map((e) => e.id);
-      await db.delete(stockMovements).where(inArray(stockMovements.entryId, entryIds));
-      await db.delete(stockEntries).where(eq(stockEntries.productId, f.product.id));
-      await db.delete(orders).where(eq(orders.locationId, f.locationId));
-      await db.delete(customers).where(like(customers.phone, `+1480555${String(f.product.plu).slice(-4)}`));
-      await db.delete(products).where(eq(products.id, f.product.id));
-      await db.delete(categories).where(eq(categories.slug, `stock-${tag}`));
-      await db.delete(locations).where(eq(locations.id, f.locationId));
-    }
-  }));
+    }));
+
+  it("gives a hold back once when two transactions release it at the same time", () =>
+    committed("10", async (f, entryId) => {
+      const line = await db.transaction(async (tx) => {
+        const id = await f.orderLine("1.5");
+        await holdLine(tx, f.req(1.5, id), settings);
+        return id;
+      });
+      expect(await availableNow(entryId)).toBe(750);
+      await Promise.all([1, 2].map(() => db.transaction((tx) => releaseLines(tx, [line]))));
+      expect(await availableNow(entryId)).toBe(900); // not 1050
+    }));
+
+  it("deducts a hold once when two confirms run at the same time", () =>
+    committed("10", async (f, entryId) => {
+      const line = await db.transaction(async (tx) => {
+        const id = await f.orderLine("1.5");
+        await holdLine(tx, f.req(1.5, id), settings);
+        return id;
+      });
+      await Promise.all([1, 2].map(() => db.transaction((tx) => deductHeld(tx, [line]))));
+      expect(await availableNow(entryId)).toBe(750);
+      await db.transaction((tx) => releaseLines(tx, [line]));
+      expect(await availableNow(entryId)).toBe(900);
+    }));
 });

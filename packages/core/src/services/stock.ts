@@ -76,7 +76,8 @@ export interface HoldRequest {
 }
 
 /**
- * Holds stock for one order line inside the order's transaction. Throws OutOfStockError when the pool has too
+ * Holds stock for one order line inside the order's transaction. The pool row lock from findPool serializes
+ * concurrent holds on the same pool. Throws OutOfStockError when the pool has too
  * little, or when the product has no pool this week and `untracked_products` is `unavailable`.
  * Returns the pool id, or null when the product is untracked and sold freely.
  */
@@ -103,9 +104,26 @@ export async function holdLine(
   return pool.id;
 }
 
-/** Net hold and deduct per pool for the given order lines, in hundredths (negative = still taken). */
+/**
+ * Net hold and deduct per pool for the given order lines, in hundredths (negative = still taken).
+ * Locks the pools first (in id order, so two callers never deadlock): a second transaction releasing the same
+ * line waits, then reads the first one's movements and finds nothing left to give back.
+ */
 async function linePositions(tx: DbOrTx, orderItemIds: string[]) {
   if (!orderItemIds.length) return [];
+  const entryIds = (
+    await tx
+      .selectDistinct({ entryId: stockMovements.entryId })
+      .from(stockMovements)
+      .where(inArray(stockMovements.orderItemId, orderItemIds))
+  ).map((r) => r.entryId);
+  if (!entryIds.length) return [];
+  await tx
+    .select({ id: stockEntries.id })
+    .from(stockEntries)
+    .where(inArray(stockEntries.id, entryIds))
+    .orderBy(stockEntries.id)
+    .for("update");
   const rows = await tx
     .select({
       orderItemId: stockMovements.orderItemId,

@@ -18,13 +18,14 @@ describe("checkQty", () => {
     expect(checkQty(lb, Number.NaN)).toBe("invalid");
   });
 
-  it("counts steps from the minimum, not from zero", () => {
+  it("needs a whole multiple of the step (Rule 5), not steps counted from the minimum", () => {
     const fromTwo = { unit: "lb", minQty: 2, stepQty: 1 } as const;
     expect(checkQty(fromTwo, 3)).toBeNull();
     expect(checkQty(fromTwo, 2.5)).toBe("not_a_step");
     const odd = { unit: "lb", minQty: 1.5, stepQty: 1 } as const;
-    expect(checkQty(odd, 2.5)).toBeNull();
-    expect(checkQty(odd, 2)).toBe("not_a_step");
+    expect(checkQty(odd, 2)).toBeNull();
+    expect(checkQty(odd, 2.5)).toBe("not_a_step");
+    expect(checkQty(odd, 1)).toBe("below_min");
   });
 
   it("keeps pieces and packs whole", () => {

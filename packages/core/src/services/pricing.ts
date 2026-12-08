@@ -21,9 +21,9 @@ function hundredths(value: number): number | null {
 }
 
 /**
- * Checks a line quantity: at least `minQty`, `minQty` plus a whole number of `stepQty` steps, at most
- * MAX_LINE_QTY, whole numbers for pc and pack. Integer arithmetic in hundredths, so 1.5 / 0.5 never hits a
- * floating-point remainder. Returns null when the quantity is fine.
+ * Checks a line quantity (Rule 5): at least `minQty`, a whole multiple of `stepQty`, at most MAX_LINE_QTY,
+ * whole numbers for pc and pack. Integer arithmetic in hundredths, so 1.5 / 0.5 never hits a floating-point
+ * remainder. Returns null when the quantity is fine.
  */
 export function checkQty(rules: QtyRules, qty: number): QtyProblem | null {
   const q = hundredths(qty);
@@ -33,7 +33,7 @@ export function checkQty(rules: QtyRules, qty: number): QtyProblem | null {
   if (rules.unit !== "lb" && q % 100 !== 0) return "not_whole";
   if (q > MAX_LINE_QTY * 100) return "too_many";
   if (q < min) return "below_min";
-  if ((q - min) % step !== 0) return "not_a_step";
+  if (q % step !== 0) return "not_a_step";
   return null;
 }
 
