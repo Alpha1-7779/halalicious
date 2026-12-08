@@ -12,9 +12,10 @@ describe("status transitions (Rule 1)", () => {
     ["confirmed", "ready"],
     ["confirmed", "cancelled"],
     ["ready", "picked_up"],
+    ["ready", "cancelled"],
   ];
 
-  it("allows exactly the spec's transitions and nothing else", () => {
+  it("allows exactly the spec's transitions and nothing else (owner may cancel a ready order)", () => {
     for (const from of ORDER_STATUSES) {
       for (const to of ORDER_STATUSES) {
         const expected = allowed.some(([f, t]) => f === from && t === to);

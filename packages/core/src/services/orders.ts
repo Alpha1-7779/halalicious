@@ -104,7 +104,8 @@ export interface CustomerAccount {
 export const ALLOWED_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   pending: ["confirmed", "declined", "expired", "cancelled"],
   confirmed: ["ready", "cancelled"],
-  ready: ["picked_up"],
+  // The owner can stop any order before pickup (decided 2026-12-08); customers cannot cancel a ready order.
+  ready: ["picked_up", "cancelled"],
   picked_up: [],
   declined: [],
   expired: [],
@@ -650,7 +651,7 @@ async function cancelInTx(tx: DbOrTx, order: OrderRow, by: "customer" | "owner",
   return { order: updated, messages: (ctx: MessageContext) => cancelledMessages(ctx, by, reason) };
 }
 
-/** Owner or staff cancel (pending or confirmed; Guardrail 3): releases stock, tells the customer and the owner. */
+/** Owner or staff cancel of any order before pickup (Guardrail 3): gives the stock back, tells customer and owner. */
 export function cancelOrder(
   orderId: string,
   input: { reason?: string | null; actor: OrderActor },

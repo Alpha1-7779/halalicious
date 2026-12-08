@@ -13,7 +13,7 @@ These rules are enforced in `packages/core` services. UI and API only display or
 const allowed = {
   pending:   ["confirmed", "declined", "expired", "cancelled"],
   confirmed: ["ready", "cancelled"],
-  ready:     ["picked_up"],
+  ready:     ["picked_up", "cancelled"], // cancel from ready: owner only
 } as const;
 ```
 
@@ -66,7 +66,8 @@ const allowed = {
 | `pending_only` | While `pending` |
 | `until_cutoff` | `pending`, or `confirmed` before the slot `cutoff_at` |
 
-- Owner may cancel any order before `picked_up`, with a reason.
+- Owner may cancel any order before `picked_up` (pending, confirmed or ready), with a reason: the owner always
+  has a way to stop an order (decided 2026-12-08). Customers never cancel a `ready` order online.
 - Every cancel: status `cancelled`, stock released, `order.cancelled` outbox messages to customer and owner.
 
 ## Customers and accounts

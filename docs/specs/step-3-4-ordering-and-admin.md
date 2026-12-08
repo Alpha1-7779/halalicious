@@ -65,7 +65,8 @@ All of these are rows in `settings`, validated by a Zod contract, editable in **
 
 ### Orders
 1. **Statuses** (`order-domain-rules`): `pending` → `confirmed` | `declined` | `expired` | `cancelled`;
-   `confirmed` → `ready` | `cancelled`; `ready` → `picked_up`. Owner-entered orders: phone/WhatsApp start
+   `confirmed` → `ready` | `cancelled`; `ready` → `picked_up` | `cancelled` (owner only: the owner can cancel any
+   order before pickup, decided 2026-12-08; customers cancel only per `customer_cancel`). Owner-entered orders: phone/WhatsApp start
    `confirmed`, walk-in starts `picked_up`. Any other change throws `INVALID_TRANSITION`.
 2. Every status change writes an `order_events` row (type, actor, data) and its outbox rows **in the same
    transaction**.

@@ -539,11 +539,26 @@ describe.skipIf(!TEST_DATABASE_URL)("orders service (Postgres)", () => {
         await expect(markReady(o.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(InvalidTransitionError);
         await confirmOrder(o.id, { actor: staff }, opts(tx));
         await markReady(o.id, { actor: staff }, opts(tx));
-        await expect(cancelOrder(o.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(InvalidTransitionError);
         const done = await markPickedUp(o.id, { paymentMethod: "zelle", actor: staff }, opts(tx));
         expect(done).toMatchObject({ status: "picked_up", paymentStatus: "paid_at_pickup" });
         await expect(cancelOrder(o.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(InvalidTransitionError);
         await expect(declineOrder(o.id, { actor: staff }, opts(tx))).rejects.toBeInstanceOf(InvalidTransitionError);
+      });
+    });
+
+    it("the owner can stop a ready order (stock comes back); the customer cannot cancel it online", async () => {
+      await rolledBack(async (tx) => {
+        const o = await placed(tx, "u2");
+        await confirmOrder(o.id, { actor: staff }, opts(tx));
+        await markReady(o.id, { actor: staff }, opts(tx));
+        await setSetting(tx, "customer_cancel", "until_cutoff");
+        await expect(
+          cancelOrderAsCustomer(o.number, { statusToken: o.token }, {}, opts(tx, new Date("2026-12-11T17:00:00Z"))),
+        ).rejects.toBeInstanceOf(CancelNotAllowedError);
+        const view = await cancelOrder(o.id, { reason: "Owner stopped it", actor: staff }, opts(tx));
+        expect(view).toMatchObject({ status: "cancelled", statusReason: "Owner stopped it" });
+        expect(await availableHundredths(tx, o.pool, "lb", 90)).toBe(900);
+        expect((await templates(tx, o.id)).filter((t) => t.startsWith("order.cancelled"))).toHaveLength(3);
       });
     });
 
