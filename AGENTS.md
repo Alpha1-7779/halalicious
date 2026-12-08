@@ -66,6 +66,7 @@ docker compose up -d postgres     # local database
 | Emails, Telegram, reminders, worker jobs | `notifications-outbox` |
 | Writing or fixing tests | `testing` |
 | Reviewing a PR or your own diff before opening one | `code-review` |
+| Testing a merged change on the deployed test site (QA / tester agent) | `qa-testing` |
 | Release, deploy, rollback | `release-deploy` |
 | Production problem | `incident-triage` |
 | Reviewing and polishing frontend work in `apps/web` (after `ui-page`) | `impeccable` (third-party, see below) |
@@ -94,6 +95,10 @@ commit, never with `npx impeccable install|update`, and never add its hooks.
 ## Boundaries for agents
 
 - Work on a branch (`feature/*`, `fix/*`) and open a pull request. Never push to `main`.
+- **Roles per change:** the **author** (Claude Code or Codex) builds it with automated tests and a test-case file;
+  the **code reviewer** (the other of the two) reviews the PR before merge; the **QA / tester agent** tests it on
+  the deployed test site after merge (`qa-testing`) and files issues; the project lead signs off UAT. QA agents
+  do not review PRs before merge and never change code, settings or data.
 - **One agent, one git worktree, one branch.** Never work in the main checkout or switch branches in a
   folder another agent uses. Start every task with `git worktree add ../halalicious-<task> -b <branch> origin/main`.
   See [docs/agents-worktrees.md](docs/agents-worktrees.md).
