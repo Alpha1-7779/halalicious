@@ -1,6 +1,14 @@
 // Database schema. Step 1 shipped `settings`; Step 2 the catalog and locations; Step 2b pickup windows;
 // Steps 3-4 (spec docs/specs/step-3-4-ordering-and-admin.md) orders, stock, outbox, staff, prices, banners.
 
+import {
+  ITEM_AVAILABILITIES,
+  ORDER_SOURCES,
+  ORDER_STATUSES,
+  OUTBOX_CHANNELS,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+} from "@halalicious/contracts";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -319,17 +327,16 @@ export const integrations = pgTable("integrations", {
 
 // ---------- orders ----------
 
-export const ORDER_STATUSES = ["pending", "confirmed", "ready", "picked_up", "declined", "expired", "cancelled"] as const;
+// Enum values come from @halalicious/contracts, the one source shared with the api and web.
+export { ITEM_AVAILABILITIES, ORDER_SOURCES, ORDER_STATUSES, OUTBOX_CHANNELS, PAYMENT_METHODS, PAYMENT_STATUSES };
+
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const orderStatus = pgEnum("order_status", ORDER_STATUSES);
 
-export const ORDER_SOURCES = ["web", "phone", "whatsapp", "walk_in", "pos", "api"] as const;
 export const orderSource = pgEnum("order_source", ORDER_SOURCES);
 
-export const PAYMENT_STATUSES = ["unpaid", "paid_at_pickup", "paid_online", "refunded"] as const;
 export const paymentStatus = pgEnum("payment_status", PAYMENT_STATUSES);
 
-export const PAYMENT_METHODS = ["toast", "odoo", "cash", "card", "venmo", "zelle", "other"] as const;
 export const paymentMethod = pgEnum("payment_method", PAYMENT_METHODS);
 
 /** Per-year counter behind order numbers `YY-NNNN` (#26-0001), locked in the create transaction. */
@@ -394,7 +401,6 @@ export const orders = pgTable(
   ],
 );
 
-export const ITEM_AVAILABILITIES = ["ok", "changed", "unavailable"] as const;
 export const itemAvailability = pgEnum("item_availability", ITEM_AVAILABILITIES);
 
 export const orderItems = pgTable(
@@ -475,7 +481,6 @@ export const actionTokens = pgTable(
 
 // ---------- outbox (golden rule 8) ----------
 
-export const OUTBOX_CHANNELS = ["email", "telegram"] as const;
 export const outboxChannel = pgEnum("outbox_channel", OUTBOX_CHANNELS);
 export const OUTBOX_STATUSES = ["pending", "sent", "failed"] as const;
 export const outboxStatus = pgEnum("outbox_status", OUTBOX_STATUSES);

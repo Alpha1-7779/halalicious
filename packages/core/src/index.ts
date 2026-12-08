@@ -3,7 +3,10 @@
 
 export * as schema from "./db/schema";
 export { closeDb, getDb, hasDatabase, pingDb, runMigrations, type Db, type DbOrTx } from "./db/client";
-export { DomainError, LocationNotFoundError } from "./services/errors";
+export { DomainError, LocationNotFoundError, OutOfStockError } from "./services/errors";
+export { DEFAULT_OWNER_SETTINGS, getOwnerSettings } from "./services/settings";
+export { checkQty, lineEstimateCents, orderEstimate, type QtyProblem } from "./services/pricing";
+export { hashToken, MissingLinkSecretError, statusToken, tokensEqual } from "./services/links";
 export {
   getLocation,
   getLocationSlots,

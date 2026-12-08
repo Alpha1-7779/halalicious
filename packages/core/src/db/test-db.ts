@@ -3,6 +3,7 @@
 // use `describe.skipIf(!TEST_DATABASE_URL)`. Never point it at a database you care about.
 
 import path from "node:path";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
@@ -63,10 +64,32 @@ export async function openTestDb(): Promise<{ db: Db; close: () => Promise<void>
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
+// Concurrency tests must commit rows so two transactions can see them. They hold this lock exclusively
+// while those rows exist; every rolled-back test takes it shared, so no test ever counts their rows.
+const COMMITTED_FIXTURES_LOCK_KEY = 7_779_002;
+
+/**
+ * Runs `fn` while no rolled-back test is running, for tests that must commit rows (for example two
+ * concurrent orders). `fn` must delete everything it committed before it returns.
+ */
+export async function withCommittedFixtures<T>(fn: () => Promise<T>): Promise<T> {
+  if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL is not set");
+  const client = new pg.Client({ connectionString: TEST_DATABASE_URL, connectionTimeoutMillis: 5000 });
+  await client.connect();
+  try {
+    await client.query("select pg_advisory_lock($1)", [COMMITTED_FIXTURES_LOCK_KEY]);
+    return await fn();
+  } finally {
+    await client.query("select pg_advisory_unlock($1)", [COMMITTED_FIXTURES_LOCK_KEY]).catch(() => {});
+    await client.end();
+  }
+}
+
 /** Runs `fn` in a transaction that is always rolled back, so tests leave no rows behind. */
 export async function withRollback(db: Db, fn: (tx: Tx) => Promise<void>): Promise<void> {
   try {
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${COMMITTED_FIXTURES_LOCK_KEY})`);
       await fn(tx);
       throw new Rollback();
     });

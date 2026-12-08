@@ -34,6 +34,7 @@ Cost: Starter web service (always on) + Postgres Basic-256mb + storage, about $1
 | `RUN_MIGRATIONS` | `true` |
 | `API_SERVICE_TOKEN` | long random string (`openssl rand -hex 32`) |
 | `SESSION_SECRET` | another long random string |
+| `ORDER_LINK_SECRET` | another long random string (at least 32 characters); signs customer order-status links, so changing it breaks links already emailed |
 | `PUBLIC_BASE_URL` | `https://<your-domain>` |
 | `TZ` | `America/Phoenix` |
 | `SITE_ENV` | **Required.** `test` for hal.tst.wedigitiz.com; `production` only on the owner's real domain. Blank or missing = the whole site is `noindex`, so Google never lists it |
