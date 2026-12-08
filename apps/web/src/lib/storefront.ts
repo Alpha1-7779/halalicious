@@ -1,5 +1,4 @@
-import type { IsoDate, LocationSummary } from "@halalicious/contracts";
-import { getPickupSlots } from "@/lib/api";
+import type { LocationSummary } from "@halalicious/contracts";
 
 export const LOCATION_COOKIE = "hal_location";
 
@@ -11,14 +10,6 @@ export function preferredLocation(locations: LocationSummary[], savedId: string 
   return locations.find((location) => location.id === savedId) ?? locations[0];
 }
 
-export async function nextPickup(location: LocationSummary) {
-  const date = location.nextOpenDay?.date;
-  if (!date) return null;
-
-  const [slot] = await getPickupSlots(location.id, date);
-  return slot ? { date, ...slot } : null;
-}
-
 const pickupDate = new Intl.DateTimeFormat("en-US", {
   weekday: "short", month: "short", day: "numeric", timeZone: "America/Phoenix",
 });
@@ -26,20 +17,22 @@ const pickupTime = new Intl.DateTimeFormat("en-US", {
   hour: "numeric", minute: "2-digit", timeZone: "America/Phoenix",
 });
 
-export function formatPickupDate(date: IsoDate) {
-  return pickupDate.format(new Date(`${date}T00:00:00-07:00`));
+export function formatPickupWindow({ date, from, to }: NonNullable<LocationSummary["nextPickup"]>) {
+  const day = pickupDate.format(new Date(`${date}T00:00:00-07:00`));
+  const [start, end] = [from, to].map((time) => pickupTime.format(new Date(`${date}T${time}:00-07:00`)));
+  return `${day} · ${start}–${end}`;
 }
 
-export function formatHours({ from, to }: { from: string; to: string }) {
-  return [from, to].map((time) => pickupTime.format(new Date(`2000-01-01T${time}:00-07:00`))).join(" – ");
-}
-
-export function publicWebUrl(value: string | null) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
+export function locationDirectionsHref({ address, city, state, zip, mapUrl }: LocationSummary) {
+  if (mapUrl) {
+    try {
+      const url = new URL(mapUrl);
+      if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+    } catch {
+      // Fall back to the location's address if the saved link is malformed.
+    }
   }
+
+  const query = new URLSearchParams({ api: "1", query: `${address}, ${city}, ${state} ${zip}` });
+  return `https://www.google.com/maps/search/?${query}`;
 }

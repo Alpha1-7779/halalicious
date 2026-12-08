@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { StorefrontBanners } from "@/components/storefront-banners";
 import { ORDER_PHONE_TEL } from "@/lib/storefront-contact";
 
 export default function StorefrontLayout({ children }: { children: ReactNode }) {
@@ -10,8 +11,9 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
         Skip to content
       </a>
       <Header locationsHref="/locations" />
+      <Suspense fallback={null}><StorefrontBanners /></Suspense>
       <div className="flex-1">{children}</div>
-      <Footer locationsHref="/locations" hoursHref="/locations#pickup-hours" whatsAppHref={`https://wa.me/${ORDER_PHONE_TEL.slice(1)}`} />
+      <Footer locationsHref="/locations" hoursHref="/locations#pickup-times" whatsAppHref={`https://wa.me/${ORDER_PHONE_TEL.slice(1)}`} />
     </div>
   );
 }

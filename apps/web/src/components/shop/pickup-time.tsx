@@ -1,11 +1,14 @@
-import { formatPickupDate, type nextPickup } from "@/lib/storefront";
+import type { LocationSummary } from "@halalicious/contracts";
+import { adminPlaceholder } from "@/lib/placeholders";
+import { formatPickupWindow } from "@/lib/storefront";
 
-export function PickupTime({ pickup }: { pickup: Awaited<ReturnType<typeof nextPickup>> }) {
-  if (!pickup) return <span>No upcoming pickup times</span>;
+export function PickupTime({ pickup }: { pickup: LocationSummary["nextPickup"] }) {
+  if (!pickup) return <span>{adminPlaceholder("Pickup times")}</span>;
 
   return (
     <span>
-      Next pickup <time dateTime={pickup.startsAt}>{formatPickupDate(pickup.date)} at {pickup.label}</time>
+      <span className="block text-sm text-demo-mute">Next pickup</span>
+      <time dateTime={pickup.date}>{formatPickupWindow(pickup)}</time>
     </span>
   );
 }

@@ -2,12 +2,10 @@
 import {
   CatalogResponse,
   ListLocationsResponse,
-  LocationDetail,
-  SlotsResponse,
-  SpecialsResponse,
-  type IsoDate,
+  SiteResponse,
   type LocationId,
 } from "@halalicious/contracts";
+import { cache } from "react";
 
 const baseUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 
@@ -40,27 +38,12 @@ export async function getLocations() {
   return (await apiGet("/locations", ListLocationsResponse)).locations;
 }
 
-export function getLocation(id: LocationId) {
-  return findAtLocation(apiGet(`/locations/${encodeURIComponent(id)}`, LocationDetail));
-}
-
-export async function getPickupSlots(id: LocationId, date: IsoDate) {
-  const result = await findAtLocation(
-    apiGet(`/locations/${encodeURIComponent(id)}/slots?${new URLSearchParams({ date })}`, SlotsResponse),
-  );
-  return result?.slots ?? [];
-}
+// The home panel and the layout banners share the same snapshot per request.
+export const getSite = cache(() => apiGet("/site", SiteResponse));
 
 export async function getCatalog(id: LocationId) {
   const result = await findAtLocation(
     apiGet(`/catalog?${new URLSearchParams({ locationId: id })}`, CatalogResponse),
   );
   return result?.categories ?? null;
-}
-
-export async function getSpecials(id: LocationId) {
-  const result = await findAtLocation(
-    apiGet(`/specials?${new URLSearchParams({ locationId: id })}`, SpecialsResponse),
-  );
-  return result?.products ?? [];
 }
