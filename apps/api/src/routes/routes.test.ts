@@ -30,6 +30,7 @@ const mesa: LocationDetailT = {
   mapUrl: null,
   whatsappUrl: null,
   confirmed: true,
+  hasSpecials: true,
   nextPickup: { date: "2026-12-05", from: "10:00", to: "19:00", startsAt: "2026-12-05T23:30:00.000Z", label: "4:30 PM" },
   todayHours: { from: "10:00", to: "19:00" },
   nextOpenDay: { date: "2026-12-05", from: "10:00", to: "19:00" },
@@ -124,7 +125,7 @@ describe("GET /api/v1/locations", () => {
   it("lists locations in the contract shape", async () => {
     const res = await app().request("/api/v1/locations", auth);
     expect(res.status).toBe(200);
-    expect(ListLocationsResponse.parse(await res.json()).locations[0]?.id).toBe("mesa");
+    expect(ListLocationsResponse.parse(await res.json()).locations[0]).toMatchObject({ id: "mesa", hasSpecials: true });
   });
 });
 

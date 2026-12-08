@@ -3,7 +3,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db, DbOrTx } from "../db/client";
-import { locationClosedDates, locationProducts, locations, pickupWindows, products, settings } from "../db/schema";
+import { categories, locationClosedDates, locationProducts, locations, pickupWindows, products, settings } from "../db/schema";
 import { openTestDb, TEST_DATABASE_URL, withRollback } from "../db/test-db";
 import { loadSeedData } from "../seed/data";
 import { seedDatabase } from "../seed/seed";
@@ -139,6 +139,31 @@ describe.skipIf(!TEST_DATABASE_URL)("catalog and location services (Postgres)", 
         expect(list[0]).toMatchObject({ kind: "storefront", todayHours: { from: "10:00", to: "19:00" } });
         expect(list[0]?.nextOpenDay).toEqual({ date: "2026-12-05", from: "10:00", to: "19:00" });
         expect(list.find((l) => l.id === "queen-creek")?.confirmed).toBe(false);
+      });
+    });
+
+    it("flags only locations carrying an active catalog special", async () => {
+      await seeded(async (tx) => {
+        await tx.update(products).set({ specialPriceCents: null, specialStartsAt: null, specialEndsAt: null });
+        const [special] = await tx.update(products)
+          .set({ specialPriceCents: 499, specialStartsAt: now, specialEndsAt: new Date(now.getTime() + 60_000) })
+          .where(eq(products.plu, 105))
+          .returning({ id: products.id, categoryId: products.categoryId });
+        await tx.update(locationProducts)
+          .set({ active: false })
+          .where(and(eq(locationProducts.locationId, "chandler"), eq(locationProducts.productId, special!.id)));
+
+        const opts = { db: tx, now };
+        const list = await listLocations(opts);
+        expect(list.find((loc) => loc.id === "mesa")?.hasSpecials).toBe(true);
+        expect(list.find((loc) => loc.id === "chandler")?.hasSpecials).toBe(false);
+        expect((await getLocation("mesa", opts)).hasSpecials).toBe(true);
+
+        const after = await listLocations({ db: tx, now: new Date(now.getTime() + 60_000) });
+        expect(after.every((loc) => !loc.hasSpecials)).toBe(true);
+
+        await tx.update(categories).set({ active: false }).where(eq(categories.id, special!.categoryId));
+        expect((await listLocations(opts)).every((loc) => !loc.hasSpecials)).toBe(true);
       });
     });
 

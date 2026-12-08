@@ -17,7 +17,10 @@ export function LocationTiles({ locations, headingLevel }: { locations: Location
             <Badge tone={location.kind === "storefront" ? "saffron" : "truck"}>
               {location.kind === "storefront" ? "Storefront" : "Truck"}
             </Badge>
-            <Heading className="text-xl wrap-anywhere">{location.name}</Heading>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Heading className="min-w-0 max-w-full text-xl wrap-anywhere">{location.name}</Heading>
+              {location.hasSpecials && <Badge tone="saffron">Special</Badge>}
+            </div>
             <div className="space-y-1 wrap-anywhere text-demo-mute">
               <address className="not-italic">
                 {location.address}<br />
@@ -30,7 +33,7 @@ export function LocationTiles({ locations, headingLevel }: { locations: Location
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <ButtonLink href={shopHref(location.id)}>
-                Order from here<span className="sr-only"> · {location.name}</span>
+                View menu<span className="sr-only"> · {location.name}</span>
               </ButtonLink>
               <a
                 href={locationDirectionsHref(location)}

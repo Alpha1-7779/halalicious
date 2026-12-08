@@ -40,6 +40,8 @@ export const LocationSummary = z.object({
   whatsappUrl: z.string().nullable(),
   /** false = sample address still to be confirmed by the owner. */
   confirmed: z.boolean(),
+  /** An active special on a product carried here. Older API responses default to false. */
+  hasSpecials: z.boolean().default(false),
   /**
    * Next published pickup (ADR-0002): the first open slot and the window it is in. null = nothing
    * published in the booking window (the storefront then says "Pickup times: set in admin").

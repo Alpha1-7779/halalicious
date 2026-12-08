@@ -38,7 +38,7 @@ the ones the owner published for that location.
    | `line` | `#ecdcbf` | `#4a3226` | borders |
    | `ox` / `ox2` | `#361e14` / `#1f1612` | same | header, banner, dark surfaces |
    | `saf` | `#f7c21e` | same | step bars, Storefront tag, Special badge, focus ring, "Reserve now" |
-   | `rust` | `#ab401f` | same | primary buttons ("Order from here"), Truck tag |
+   | `rust` | `#ab401f` | same | primary buttons ("View menu"), Truck tag |
    | `leaf` | `#3c8b37` | same | halal tick circle |
    | `cream` | `#f9e2bf` | same | specials strip, hero gradient |
 
@@ -53,10 +53,10 @@ the ones the owner published for that location.
 4. Copy must not promise WhatsApp messages: we do not send WhatsApp. Step 3 of "Order in three steps" says we
    confirm the order (by email/text, Step 3 messaging).
 5. **Seasonal sale** (Qurbani now, any large-scale sale later) is one setting, `seasonal_sale`, as in the demo's
-   `preorder` setting. When `on`, it shows in three places, all from the same data; when off, none of them render:
-   - the **top bar** under the header: "<title> · Reserve now" (demo `pobar`);
-   - a **home-page panel** after the hero: title, short text, "Reserve now" button (new, requested by the owner);
-   - the **Reserve panel** that "Reserve now" opens: the customer picks an item, quantity, pickup location and
+   `preorder` setting. When `on`, the storefront shows the sale strip and home panel from the same data:
+   - the **sale strip** below the header and any announcement shows "<title> · Reserve now" and jumps to the home panel;
+   - the **home-page panel** after the hero shows the title and short text. B7 adds its "Reserve now" button;
+   - in B7, the panel's button opens the **Reserve form**. The customer picks an item, quantity, pickup location and
      preferred day/time, and "Send on WhatsApp" opens a chat with the **business WhatsApp number** with all of
      that prefilled, including the item's expected weight range and "final price is set when we weigh it at
      pickup". Nothing is stored and we send no message; the customer sends it.
@@ -66,7 +66,8 @@ the ones the owner published for that location.
    price is agreed in person after weighing. The owner switches it on/off and edits it in **Admin → Settings**
    (Step 4 admin console, as in the demo); until then it comes from the seed (`packages/core/seed/preorder.json`). Saving reservations,
    an email copy to the owner and a confirmation email to the customer come with Step 3, through the outbox.
-   A separate plain `announcement` text bar (demo) is kept for short notices, also a setting.
+   Turning the sale off hides the sale strip and panel. The independent `announcement` setting shows a short
+   text bar directly under the header when set.
 6. **Quantity selection** (live with the cart in Step 3; shown disabled in 2b): a − / + stepper, starting at the
    product's `min_qty` and moving by `step_qty` — ½ lb for `lb` items, 1 for `pc` and `pack`. No dropdowns.
 7. Unchanged from Step 2: prices and specials are decided by the API; hidden/deleted locations 404; ordering
@@ -81,13 +82,17 @@ the ones the owner published for that location.
 ## Scope
 **In:**
 - Theme: demo tokens in `globals.css`, light/dark, every Step 2 component restyled.
-- Home page: header (logo, Locations, How it works), site banner, hero, "Order in three steps", halal badge,
-  footer — demo layout and copy (step 3 reworded).
-- `/locations`: demo tiles (tag, name, address, "to be confirmed" note, next pickup, Order from here, Directions).
-- `/shop?location=`: demo store page — "Ordering for pickup at X · Change location · Directions", this week's
-  specials strip, category tabs with "All" + search, item rows (name, PLU · category, price/unit or Ask for price,
-  Special badge, option dropdowns, disabled Add), and a **Pickup day / Time** picker that shows published days,
-  "Not available" for the rest.
+- Home page, in order: header, announcement, seasonal sale strip, hero with halal badge, seasonal sale panel,
+  location cards, "Order in three steps", footer. The hero's "Choose your location" jumps to the cards on the
+  same page, and its truck artwork is smaller at 390 px.
+- Home and `/locations` cards show the type tag, name, address, "Sample address, to be confirmed" when applicable,
+  next pickup, "View menu" while online ordering is off, and Directions. A location carrying an active special
+  gets a "Special" badge beside its name. The badge wraps below long names.
+- B6 store page (`/shop?location=`): show the selected location beside its next published pickup window, one
+  "Change location" link, and Directions. Show the location's active specials above the catalog. In B6, the
+  "Special" badge on each location card links directly to that shop's specials section. The catalog includes
+  category tabs with "All" and search, item rows (name, PLU and category, price/unit or Ask for price, Special
+  badge, disabled Add), and a **Pickup day / Time** picker that shows published days and "Not available" for the rest.
 - Data + API for pickup windows; slot generation from windows.
 - Sample pickup windows for the test site, so the new flow can be demonstrated: a seed file generates windows
   relative to the day it runs (Mesa every day for the next 7 days, trucks the next Saturday and Sunday), clearly
@@ -118,7 +123,7 @@ New migration (never edit 0000–0002):
 ## API changes
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/locations` | service | Adds `nextPickup {date, from, to} \| null` from windows; drops `todayHours` |
+| GET | `/api/v1/locations` | service | Returns `nextPickup {date, from, to} \| null` from windows and `hasSpecials` for the location cards |
 | GET | `/api/v1/locations/{id}/pickup-days` | service | Next `days_ahead` days: `{date, label, available, windows:[{from,to}]}` |
 | GET | `/api/v1/locations/{id}/slots?date=` | service | Unchanged shape; empty when the date has no window |
 | GET | `/api/v1/site` | service | Seasonal sale (on, wording, choices, sizes), announcement, colour scheme, phone/WhatsApp contact |
@@ -127,9 +132,9 @@ New migration (never edit 0000–0002):
 ## UI changes
 | Route | Content |
 |---|---|
-| `/` | Banner bar, hero "Fresh Zabiha halal meat, on wheels." with "Choose your location" + "How it works", "Order in three steps", "Zabiha halal, every cut", footer |
+| `/` | Header, announcement, seasonal sale strip, hero with halal badge and location jump link, seasonal sale panel, pickup location cards, "Order in three steps", footer |
 | `/locations` | "Choose your location" + tiles grid; empty: "No locations are open right now" |
-| `/shop?location=` | Store header, specials strip, tabs + search, item rows, Pickup day/Time picker (unavailable days disabled and labelled "Not available"), disabled Add |
+| `/shop?location=` | B6: selected location and next pickup window, one Change location link, specials above the catalog (target of the location-card badge), tabs + search, item rows, Pickup day/Time picker with unavailable days labelled "Not available", disabled Add |
 
 States: loading skeletons, empty, error with retry, 404 for hidden locations. Check at 390 px and in both colour
 schemes.
@@ -146,8 +151,14 @@ None in Step 2b.
       available day.
 - [ ] Given a window today and now within the lead time of every slot, today shows no times (and is labelled
       "Not available today").
-- [ ] Given `seasonal_sale.on = true`, the top bar and the home-page panel both show its title and "Reserve now";
-      given `on = false`, neither renders and the Reserve panel is unreachable.
+- [ ] Given `seasonal_sale.on = true`, the sale strip's "Reserve now" jumps to the panel below the hero.
+      The panel shows the title and description. Its own action ships with B7's WhatsApp form. Given
+      `on = false`, the strip and panel are absent.
+- [ ] On home, the hero's "Choose your location" jumps to the shared location cards, which appear before
+      "Order in three steps". In both colour schemes at 390 px, the smaller truck artwork and long card names
+      fit without horizontal scrolling.
+- [ ] "Special" appears beside the name of each location that carries an active catalog special. "View menu"
+      opens that location's shop. In B6, the badge jumps directly to that shop's specials above the catalog.
 - [ ] Given a customer picks "Whole goat (Qurbani)", a size, quantity 1, Mesa and a day in the Qurbani panel, when
       they press "Send on WhatsApp", then a chat opens with the business number and a message listing exactly
       those choices; nothing is saved on our side.
@@ -168,7 +179,8 @@ Numbering matches the project tracker (`PROJECT_PLAN.md`, Step 2b).
 | 1 | **B3** Slots from windows, next published pickup in location summaries (closes tracker R5), `/pickup-days` + `/site` routes, contracts | Claude Code | `packages/contracts`, `packages/core/src/services`, `apps/api` |
 | 1 | **B4** Theme: demo tokens light/dark in `globals.css`, restyle Step 2 components, contrast pass | Codex | `apps/web/src/app/globals.css`, `apps/web/src/components/ui` |
 | 2 | **B5** Home: hero, "Order in three steps", halal badge, seasonal-sale top bar and home panel, `/locations` tiles | Codex | `apps/web/src/app/(storefront)/(home)`, `locations`, header/footer |
-| 2 | **B6** Store page: specials, tabs + search, −/+ quantity from ½ lb in ½ lb steps (disabled until Step 3), pickup day/time picker with "Not available" | Codex | `apps/web/src/app/(storefront)/shop`, `components/shop` |
+| 2 | **B5b** Home section order and jump links, smaller mobile artwork, location Special badges and View menu actions | Codex | `apps/web`, `packages/contracts`, `packages/core` |
+| 2 | **B6** Store page: location with next pickup window, one Change location link, specials above catalog with location badge links, tabs + search, −/+ quantity from ½ lb in ½ lb steps (disabled until Step 3), pickup day/time picker with "Not available" | Codex | `apps/web/src/app/(storefront)/shop`, `components/shop` |
 | 2 | **B7** Reserve panel + prefilled WhatsApp; one contact setting from env (`BUSINESS_WHATSAPP`, call number; closes tracker R2) | Codex | `apps/web/src/components/sale`, `apps/web/src/lib` |
 | 3 | **B8** Deploy to test, set `BUSINESS_WHATSAPP`, run seed; owner compares with the demo | Project lead + owner | — |
 

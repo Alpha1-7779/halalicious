@@ -14,7 +14,7 @@ export async function StorefrontBanners() {
         </p>
       )}
       {site.seasonalSale && (
-        <ReserveLink variant="bar" title={site.seasonalSale.name} />
+        <ReserveLink title={site.seasonalSale.name} />
       )}
     </>
   );
