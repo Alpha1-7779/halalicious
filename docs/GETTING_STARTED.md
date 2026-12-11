@@ -12,6 +12,28 @@ About 1–2 hours end to end. Each step ends with a check.
 | Git + GitHub CLI (`gh`) | Repo and PRs | `gh auth status` |
 | Codex and/or Claude Code | AI agents | opens in the repo folder |
 
+### New Mac
+
+Install [Homebrew](https://brew.sh), then from the repo root:
+
+```bash
+brew bundle                          # tools in Brewfile: git, gh, fnm, Docker Desktop, VS Code
+echo 'eval "$(fnm env --use-on-cd)"' >> ~/.zshrc && source ~/.zshrc
+fnm install                          # Node version from .nvmrc
+corepack enable                      # pnpm version from package.json "packageManager"
+gh auth login
+git config --global user.name "<your name>"
+git config --global user.email "<your GitHub email>"
+```
+
+Start Docker Desktop once, then run section 4 (skip `gh repo create`; use `gh repo clone` instead).
+Not in git, so set up again by hand on a new machine:
+
+- `.env`: copy `.env.example` and fill it in. Move secret values through a password manager, never chat or email.
+- Claude Code: install it (VS Code extension or CLI) and sign in. Its memory folder lives in `~/.claude/projects/`.
+- Codex and any QA agent config (MCP servers, skills) live in your home folder; redo them and update Windows paths.
+- Worktrees (`../halalicious-<task>`) are local; create new ones per task.
+
 ## 2. Create the repository
 
 ```bash

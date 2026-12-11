@@ -31,6 +31,7 @@ The web app reads through its server-side API client. The API and worker use `@h
 ## Local development
 
 Requirements: Node 24 (`.nvmrc`), pnpm 10 (`corepack enable`), Docker for Postgres.
+On a Mac, `brew bundle` installs them from the `Brewfile` (see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md#new-mac)).
 
 ```bash
 cp .env.example .env          # then edit DATABASE_URL to the line below
